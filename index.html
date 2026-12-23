@@ -243,6 +243,17 @@ td.mono { font-family:var(--mono); font-size:11px; }
 </head>
 <body>
 
+<!-- Показва се само ако браузърът не успее да запази данните -->
+<div id="saveWarn" style="display:none;position:sticky;top:0;z-index:90;background:var(--accent);color:#fff;padding:10px 1.5rem;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px;font-weight:600">
+  <span id="saveWarnTxt" style="flex:1;min-width:240px"></span>
+  <button class="btn" style="background:#fff;color:var(--accent)" onclick="archiveXlsx()">⬇ Свали архив на Файл Б</button>
+</div>
+<!-- Връщане на изтрит ред -->
+<div id="undoToast" role="status" style="display:none;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:95;background:var(--ink);color:#f0ede6;padding:10px 14px;border-radius:var(--radius);gap:12px;align-items:center;font-size:12px;max-width:94vw;box-shadow:0 8px 30px rgba(0,0,0,.3)">
+  <span id="undoTxt"></span>
+  <button class="btn btn-green" onclick="doUndo()">↩ Върни</button>
+</div>
+
 <div class="header">
   <div>
     <div class="header-logo">НАП<span>·</span>Справка</div>
@@ -335,11 +346,11 @@ td.mono { font-family:var(--mono); font-size:11px; }
         <div class="table-scroll" style="max-height:62vh">
           <table class="data-table" id="ocrTable">
             <thead><tr>
-              <th>#</th><th>Дата</th><th>№ Фактура</th><th>Издател</th>
+              <th>#</th><th>Дата</th><th>№ Документ</th><th>Тип</th><th>Издател</th>
               <th>ЕИК / ДДС №</th><th>Основа</th><th>ДДС</th><th>Общо</th><th>Вал.</th><th></th>
             </tr></thead>
             <tbody id="ocrBody">
-              <tr><td colspan="10"><div class="ocr-empty"><span class="ic">📷</span>Качи или снимай фактура, за да започнеш.<br>Извлечените редове се добавят към <strong>Файл Б</strong>.</div></td></tr>
+              <tr><td colspan="11"><div class="ocr-empty"><span class="ic">📷</span>Качи или снимай фактура, за да започнеш.<br>Извлечените редове се добавят към <strong>Файл Б</strong>.</div></td></tr>
             </tbody>
           </table>
         </div>
@@ -377,7 +388,7 @@ td.mono { font-family:var(--mono); font-size:11px; }
     <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
       <div class="stat-card s-total"><div class="stat-val" id="napTotal">0</div><div class="stat-lbl">Общо редове</div></div>
       <div class="stat-card s-match"><div class="stat-val" id="napDocs">0</div><div class="stat-lbl">Уникални доставчици</div></div>
-      <div class="stat-card s-amber"><div class="stat-val" id="napSum">0</div><div class="stat-lbl">Данъчна основа (лв)</div></div>
+      <div class="stat-card s-amber"><div class="stat-val" id="napSum">0</div><div class="stat-lbl">Данъчна основа</div></div>
     </div>
     <div class="table-wrap"><div class="table-scroll" style="max-height:40vh">
       <table class="data-table">
@@ -417,7 +428,7 @@ td.mono { font-family:var(--mono); font-size:11px; }
     <span class="rows-count" id="entryCount">0 реда</span>
     <div style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
       <label class="sort-lbl">Сортирай по:</label>
-      <select class="sort-sel" id="entrySortField" onchange="renderEntry()">
+      <select class="sort-sel" id="entrySortField" onchange="newRows.clear();renderEntry()">
         <option value="">— без —</option>
         <option value="date">Дата издаване</option>
         <option value="paydate">Дата плащане</option>
@@ -454,7 +465,7 @@ td.mono { font-family:var(--mono); font-size:11px; }
     </table>
   </div>
   <div id="entryTotals" style="display:none;margin:8px 0 0;padding:9px 14px;background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);font-family:var(--mono);font-size:13px;gap:20px;flex-wrap:wrap;align-items:center;box-shadow:var(--shadow)"></div>
-  <div class="hint">💡 <strong>Дублирани фактури</strong> се маркират автоматично в лилаво (ВИН + №). &nbsp;|&nbsp; Tab/Enter — следващо поле; от <strong>последното поле на последния ред</strong> — нов ред. &nbsp;|&nbsp; При въвеждане на познат <strong>ВИН</strong> се попълват автоматично името, коментарът и начинът на плащане. &nbsp;|&nbsp; Данните се запазват автоматично в браузъра.<br>
+  <div class="hint">💡 <strong>Дублирани фактури</strong> се маркират автоматично в лилаво (ВИН + №). &nbsp;|&nbsp; Новите документи влизат <strong>най-отгоре</strong>. &nbsp;|&nbsp; Tab/Enter — следващо поле; от <strong>последното поле на най-горния ред</strong> — нов ред. &nbsp;|&nbsp; При <strong>Брой</strong> и <strong>Карта</strong> датата на плащане се попълва сама с датата на фактурата. &nbsp;|&nbsp; При въвеждане на познат <strong>ВИН</strong> се попълват автоматично името, коментарът и начинът на плащане. &nbsp;|&nbsp; Данните се запазват автоматично в браузъра.<br>
   📦 <strong>Архив</strong> — запази редовно резервно копие с „Запази архив". При нужда го зареди обратно с „Възстанови от архив".</div>
 </div>
 
@@ -482,6 +493,7 @@ td.mono { font-family:var(--mono); font-size:11px; }
       <button class="filter-chip f-match" onclick="setFilter('match',this)">✓ Съвпадат</button>
       <button class="filter-chip f-period" onclick="setFilter('period',this)">⏱ Различен период</button>
       <button class="filter-chip f-prob" onclick="setFilter('probable',this)">≈ Вероятни</button>
+      <button class="filter-chip f-prob" onclick="setFilter('dup',this)">⧉ Дубли</button>
       <button class="filter-chip f-unpaid" onclick="setFilter('unpaid',this)">💳 Неплатени</button>
       <input class="search-box" id="searchBox" placeholder="🔍 ВИН / фирма / №..." oninput="renderCompare()">
     </div>
@@ -574,6 +586,7 @@ td.mono { font-family:var(--mono); font-size:11px; }
       <button class="filter-chip f-match" onclick="setTripleFilter('match',this)">✓ Съвпадат</button>
       <button class="filter-chip f-period" onclick="setTripleFilter('period',this)">⏱ Различен период</button>
       <button class="filter-chip f-prob" onclick="setTripleFilter('probable',this)">≈ Вероятни</button>
+      <button class="filter-chip f-prob" onclick="setTripleFilter('dup',this)">⧉ Дубли</button>
       <input class="search-box" id="tripleSearch" placeholder="🔍 ВИН / фирма / №..." oninput="renderTriple()">
       <span class="sort-lbl" style="margin-left:8px">Период:</span>
       <select class="sort-sel" id="triplePeriod" onchange="renderTriple()"><option value="">Всички</option></select>
@@ -608,7 +621,7 @@ td.mono { font-family:var(--mono); font-size:11px; }
 
   <!-- Г: Обобщение по месеци -->
   <div class="section-head" style="margin-top:1.2rem"><span>Г · Обобщение по месеци (покупки)</span></div>
-  <div class="hint" style="margin-bottom:8px">Данъчна основа, ДДС (данъчен кредит) и брой фактури по месец за трите източника. Колоните <strong>Банка / Брой</strong> идват само от Файл Б (единственият източник с начин на плащане).</div>
+  <div class="hint" style="margin-bottom:8px">Данъчна основа, ДДС (данъчен кредит) и брой фактури по месец за трите източника. Колоните <strong>Банка / Брой</strong> идват само от Файл Б (единственият източник с начин на плащане). Месеците до 2025-12 са в <strong>левове</strong>, от 2026-01 — в <strong>евро</strong>; ако има и от двете, редът ОБЩО е в евро по курс 1,95583.</div>
   <div class="table-wrap"><div class="table-scroll" style="max-height:44vh">
     <table class="data-table" id="repSummaryTable">
       <thead><tr>
@@ -644,7 +657,7 @@ td.mono { font-family:var(--mono); font-size:11px; }
 
   <!-- А: Срокове по чл.72 -->
   <div class="section-head" style="margin-top:1.4rem"><span>А · Срокове за данъчен кредит (чл. 72 ЗДДС)</span></div>
-  <div class="hint" style="margin-bottom:8px">Правото на данъчен кредит се ползва в периода на издаване или в следващите <strong>12 периода</strong>, след което се погасява. 🟡 остават 1–2 периода · 🔴 изтекъл срок.</div>
+  <div class="hint" style="margin-bottom:8px">Правото на данъчен кредит се ползва в периода на издаване или в следващите <strong>12 периода</strong>, след което се погасява. 🟡 остават 1–2 периода · 🔴 изтекъл срок. Декларацията за последния период се подава до 14-о число на следващия месец.</div>
   <div id="repChl72"></div>
 
   <!-- Б: Разминавания -->
@@ -696,6 +709,19 @@ td.mono { font-family:var(--mono); font-size:11px; }
   </div>
 </div>
 
+<!-- СЧЕТОВОДЕН ДНЕВНИК → ФАЙЛ Б: ДОБАВИ / ЗАМЕНИ -->
+<div class="modal-bg" id="diaryModal">
+  <div class="modal" style="width:460px">
+    <h3>📚 Зареждане на счетоводен дневник</h3>
+    <p id="diaryMsg"></p>
+    <div class="modal-row" style="flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="diaryChoice('')">Отказ</button>
+      <button class="btn btn-amber" onclick="diaryChoice('replace')">Замени всички редове</button>
+      <button class="btn btn-green" onclick="diaryChoice('add')">Добави най-отгоре</button>
+    </div>
+  </div>
+</div>
+
 <!-- GUARD / DELETE CONFIRM MODAL -->
 <div class="modal-bg" id="guardModal">
   <div class="modal" style="width:460px">
@@ -722,6 +748,8 @@ let napMeta=null, acctMeta=null, acctFiles=[];
 function rebuildAcct(){acctData=[];acctFiles.forEach(f=>{acctData=acctData.concat(f.rows||[]);});}
 const DOCTYPES=['01 - Фактура','01 - Фактура VOP','02 - Дебитно известие','03 - Кредитно известие','07 - Митническа декларация','09 - Протокол'];
 const PAYMENTS=['Банка','Брой','Карта','ПОС терминал','Друго'];
+const PAID_NOW=['Брой','Карта'];                      // плащат се на място → дата на плащане = дата на фактурата
+let newRows=new Set();                                // току-що добавени редове: стоят най-отгоре и при включено сортиране
 const ARCH_HEAD=['ВИН','Наименование','Период','№ Документ','Тип','Дата','Данъчна основа','ДДС','Нач. плащане','Дата плащане','Коментар'];
 const ARCH_KEYS=['vin','name','period','docnum','doctype','date','base','vat','payment','paydate','comment'];
 
@@ -729,6 +757,9 @@ const ARCH_KEYS=['vin','name','period','docnum','doctype','date','base','vat','p
 let ocrQueue=[];          // {file, base64, mediaType, name, status:'pending'|'done'|'err'}
 let ocrRows=[];           // extracted invoices (staging)
 const OCR_KEY_LS='ocr_api_key', OCR_STAGE_LS='ocr_staging';
+const OCR_MODEL='claude-sonnet-5-6';  // модел за разчитане (при смяна на модела се променя само тук)
+const OCR_MAX_EDGE=2576;              // най-дългата страна в пиксели, която моделът вижда — по-голямото само бави качването
+const OCR_MAX_BYTES=4*1048576;        // над толкова снимката се прекодира, дори да е с малки размери
 
 // Справки / продажби
 const VATRATE=0.20;                                   // ставка ДДС 20%
@@ -736,7 +767,51 @@ const OBJECTS=[{id:'305',label:'Магазин 305'},{id:'309',label:'Магаз
 const SSALES='reports_sales_v1';
 let salesData={};                                     // { "202605": { "305":{bank,cash}, ... }, ... }
 function loadSales(){try{const s=localStorage.getItem(SSALES);if(s)salesData=JSON.parse(s)||{};}catch(e){salesData={};}}
-function saveSales(){try{localStorage.setItem(SSALES,JSON.stringify(salesData));}catch(e){}}
+function saveSales(){lsSave(SSALES);}
+
+// ══════════════════════════ ЗАПИС В БРАУЗЪРА ══════════════════════════
+const SPD='partner_dir_v1';
+const SAVES={                                         // ключ → [име за съобщението, какво се записва]
+  [SK]:['Файл Б',()=>entryData],
+  [SN]:['файлът от НАП',()=>napData],[SNM]:['файлът от НАП',()=>napMeta],
+  [SA]:['счетоводните дневници',()=>acctData],[SAM]:['счетоводните дневници',()=>acctFiles],
+  [SSALES]:['продажбите по обект',()=>salesData],
+  [OCR_STAGE_LS]:['извлечените фактури',()=>ocrRows],
+  [SPD]:['указателят на фирмите',()=>partnerDir]
+};
+let saveFails=new Set(),lastSaved='';
+function lsSave(key){
+  let ok=true;
+  try{localStorage.setItem(key,JSON.stringify(SAVES[key][1]()));saveFails.delete(key);}
+  catch(e){ok=false;saveFails.add(key);}
+  renderSaveWarn();
+  return ok;
+}
+// Изтрива записи и веднага опитва пак тези, които не са се побрали
+function lsDel(...keys){
+  keys.forEach(k=>{try{localStorage.removeItem(k);}catch(e){}saveFails.delete(k);});
+  [...saveFails].forEach(lsSave);
+  renderSaveWarn();
+}
+function renderSaveWarn(){
+  document.getElementById('saveWarn').style.display=saveFails.size?'flex':'none';
+  const names=[...new Set([...saveFails].map(k=>SAVES[k][0]))].join(', ');
+  document.getElementById('saveWarnTxt').textContent=`⚠ НЕ е запазено: ${names}. Паметта на браузъра е пълна или забранена. Свали архив, преди да затвориш страницата, и премахни ненужни дневници.`;
+}
+
+// ══════════════════════════ ВРЪЩАНЕ НА ИЗТРИТО ══════════════════════════
+let undoStack=[],undoTimer=null;
+function offerUndo(txt,fn){undoStack.push({txt,fn});showUndo();}
+function showUndo(){
+  clearTimeout(undoTimer);
+  const last=undoStack[undoStack.length-1];
+  document.getElementById('undoToast').style.display=last?'flex':'none';
+  if(!last)return;
+  document.getElementById('undoTxt').textContent=last.txt+(undoStack.length>1?` (и още ${undoStack.length-1})`:'');
+  undoTimer=setTimeout(clearUndo,20000);
+}
+function doUndo(){const u=undoStack.pop();if(u)u.fn();showUndo();}
+function clearUndo(){undoStack=[];showUndo();}
 
 window.addEventListener('DOMContentLoaded',()=>{
   pdLoad();
@@ -755,7 +830,11 @@ function switchTab(id,el){
 }
 
 // ══════════════════════════ STORAGE ══════════════════════════
-function saveEntry(){ try{localStorage.setItem(SK,JSON.stringify(entryData));showEntryMsg('✓ Данните са запазени.','ok');}catch(e){} }
+function saveEntry(){
+  autoSave();
+  if(saveFails.has(SK))showEntryMsg('Данните НЕ са запазени — паметта на браузъра е пълна. Свали архив (XLSX).','err');
+  else showEntryMsg('✓ Данните са запазени.','ok');
+}
 function loadFromStorage(){
   try{const s=localStorage.getItem(SK);if(s)entryData=JSON.parse(s);}catch(e){}
   try{const n=localStorage.getItem(SN);if(n){napData=JSON.parse(n);renderNapPreview();}}catch(e){}
@@ -779,10 +858,9 @@ function clearStorage(){
   guardClear(doClearStorage,'Нулиране на всички данни','Ще се изтрият НАП + Файл Б + извлечените фактури от браузъра. Това действие е необратимо.');
 }
 function doClearStorage(){
-  localStorage.removeItem(SK);localStorage.removeItem(SN);localStorage.removeItem(OCR_STAGE_LS);localStorage.removeItem(SA);
-  localStorage.removeItem(SNM);localStorage.removeItem(SAM);
   napData=[];entryData=[];compareRows=[];ocrRows=[];ocrQueue=[];acctData=[];tripleRows=[];
   napMeta=null;acctMeta=null;acctFiles=[];
+  lsDel(SK,SN,OCR_STAGE_LS,SA,SNM,SAM);clearUndo();
   renderEntry();renderNapPreview();renderOcr();renderOcrQueue();updateAcctInfo();renderFileStrips();
   document.getElementById('compareStats').style.display='none';
   document.getElementById('napPreview').style.display='none';
@@ -790,15 +868,14 @@ function doClearStorage(){
   updateArchiveInfo();
 }
 function autoSave(){
-  try{localStorage.setItem(SK,JSON.stringify(entryData));}catch(e){}
+  if(lsSave(SK))lastSaved=new Date().toLocaleString('bg-BG');
   document.getElementById('entryCount').textContent=entryData.length+' реда';
   updateArchiveInfo();renderFileStrips();
 }
 function updateArchiveInfo(){
   const el=document.getElementById('archiveInfo');
   if(!entryData.length){el.textContent='';return;}
-  const now=new Date().toLocaleString('bg-BG');
-  el.textContent=`${entryData.length} реда · последно запазено: ${now}`;
+  el.textContent=`${entryData.length} реда`+(saveFails.has(SK)?' · ⚠ НЕ е запазено':lastSaved?` · последно запазено: ${lastSaved}`:'');
 }
 
 // ══════════════════════════ ARCHIVE EXPORT ══════════════════════════
@@ -879,7 +956,7 @@ function parseRestoredRows(raw){
   }).filter(r=>r.vin||r.docnum);
   if(!restored.length){showEntryMsg('Не намирам данни в архивния файл.','err');return;}
   if(entryData.length&&!confirm(`Намерени ${restored.length} реда в архива. Текущите данни (${entryData.length} реда) ще бъдат заменени. Продължи?`))return;
-  entryData=restored;
+  entryData=restored;clearUndo();
   pdMergeAll();
   renderEntry();autoSave();
   showEntryMsg(`✓ Възстановени ${restored.length} реда от архива.`,'ok');
@@ -922,7 +999,7 @@ function processNap(file){
     document.getElementById('napInfo').textContent=napData.length+' реда заредени';
     document.getElementById('zoneNap').classList.add('loaded');
     napMeta={name:file.name,rows:napData.length,size:file.size,at:new Date().toISOString()};
-    try{localStorage.setItem(SN,JSON.stringify(napData));localStorage.setItem(SNM,JSON.stringify(napMeta));}catch(_){}
+    lsSave(SN);lsSave(SNM);
     renderNapPreview();renderFileStrips();
     pdMergeAll();
     showMsg('msgNap','✓ Заредени '+napData.length+' реда от НАП файла.','ok');
@@ -934,11 +1011,11 @@ function renderNapPreview(){
   document.getElementById('napPreview').style.display='block';
   document.getElementById('napTotal').textContent=napData.length;
   document.getElementById('napDocs').textContent=new Set(napData.map(r=>r.vin)).size;
-  document.getElementById('napSum').textContent=fmt(napData.reduce((a,r)=>a+r.base,0));
+  document.getElementById('napSum').textContent=sumText(sumCur(napData,r=>r.base),fmt);
   document.getElementById('napPreviewBody').innerHTML=napData.map(r=>`<tr>
     <td class="mono">${esc(r.vin)}</td><td class="wide">${esc(r.name)}</td><td class="mono">${esc(r.period)}</td>
     <td class="mono">${esc(r.docnum)}</td><td>${esc(r.doctype)}</td><td class="mono">${esc(r.date)}</td>
-    <td class="mono val-a">${fmt(r.base)}</td><td class="mono val-a">${fmt(r.vat)}</td></tr>`).join('');
+    <td class="mono val-a">${fmtP(r.base,r.period)}</td><td class="mono val-a">${fmtP(r.vat,r.period)}</td></tr>`).join('');
 }
 
 // ══════════════════════════ ЗАРЕДЕНИ ФАЙЛОВЕ ══════════════════════════
@@ -992,7 +1069,7 @@ function clearNap(){
   if(!napData.length)return;
   if(!confirm('Да премахна ли заредения файл от НАП ('+((napMeta&&napMeta.name)||'Файл А')+')?\n\nФайл Б и счетоводството остават непокътнати.'))return;
   napData=[];napMeta=null;compareRows=[];tripleRows=[];
-  try{localStorage.removeItem(SN);localStorage.removeItem(SNM);}catch(_){}
+  lsDel(SN,SNM);
   document.getElementById('napName').textContent='xlsx от НАП портала';
   document.getElementById('napInfo').textContent='';
   document.getElementById('zoneNap').classList.remove('loaded');
@@ -1003,7 +1080,7 @@ function clearNap(){
 }
 
 // ══════════════════════════ ENTRY (Файл Б) ══════════════════════════
-function dupKey(r){return String(r.docnum||'').trim().replace(/^0+/,'')+'|||'+String(r.vin||'').trim();}
+function dupKey(r){return matchKey(r);} // същият ключ като в сравнението: „BG123" и „123" са една фирма
 function getDups(){const cnt={};entryData.forEach(r=>{const k=dupKey(r);if(k!=='|||')cnt[k]=(cnt[k]||0)+1;});return new Set(Object.entries(cnt).filter(([,v])=>v>1).map(([k])=>k));}
 function getDupDetails(){
   const m={};
@@ -1018,14 +1095,34 @@ function updateDupUI(dups){
   if(list)list.innerHTML=details.map(d=>`• №${esc(d.docnum)||'—'} · ${esc(d.name)||'(без име)'} <span style="color:var(--dup)">(${d.count} пъти)</span>`).join('<br>');
 }
 
-function addRow(p={}){
-  entryData.push({vin:p.vin||'',name:p.name||'',period:p.period||curPeriod(),docnum:p.docnum||'',
-    doctype:p.doctype||'01 - Фактура',date:p.date||'',base:p.base!==undefined?normAmt(p.base):'',
-    vat:p.vat!==undefined?normAmt(p.vat):'',payment:p.payment||'Банка',paydate:p.paydate||'',comment:p.comment||''});
+function addRow(p={}){addRows([p]);}
+// Добавя един или повече документи НАЙ-ОТГОРЕ (в реда, в който са подадени)
+function addRows(list){
+  // довършва започнатото поле, преди редовете да се изместят надолу
+  const act=document.activeElement;if(act&&act.closest&&act.closest('#entryBody'))act.blur();
+  const rows=list.map(p=>{
+    const r={vin:p.vin||'',name:p.name||'',period:p.period||curPeriod(),docnum:p.docnum||'',
+      doctype:p.doctype||'01 - Фактура',date:p.date||'',base:p.base!==undefined?normAmt(p.base):'',
+      vat:p.vat!==undefined?normAmt(p.vat):'',payment:p.payment||'Банка',paydate:p.paydate||'',comment:p.comment||''};
+    autoPaid(r,'','');
+    return r;
+  });
+  entryData=rows.concat(entryData);
+  rows.forEach(r=>newRows.add(r));
   const se=document.getElementById('entrySearch');if(se)se.value='';
-  const ni=entryData.length-1;
   renderEntry();autoSave();
-  setTimeout(()=>{const tr=document.querySelector(`#entryBody tr[data-oi="${ni}"]`);if(tr){const inp=tr.querySelector('input[data-f="vin"]')||tr.querySelector('.me-input');if(inp){inp.focus();tr.scrollIntoView({block:'nearest'});}}},40);
+  setTimeout(()=>{
+    const wrap=document.querySelector('.me-wrap');if(wrap)wrap.scrollTop=0;
+    const inp=document.querySelector('#entryBody tr[data-oi="0"] input[data-f="vin"]');if(inp)inp.focus();
+  },40);
+}
+// Брой/Карта → платено на датата на фактурата. Ръчно въведена друга дата не се пипа.
+// Ако плащането се върне на „Банка", автоматично сложената дата се маха.
+function autoPaid(r,oldPay,oldDate){
+  const cur=String(r.paydate||'').trim();
+  const wasAuto=PAID_NOW.includes(oldPay)&&!!cur&&cur===String(oldDate||'').trim();
+  if(PAID_NOW.includes(r.payment)){if(!cur||wasAuto)r.paydate=r.date||'';}
+  else if(wasAuto)r.paydate='';
 }
 function curPeriod(){const d=new Date();return String(d.getFullYear())+String(d.getMonth()+1).padStart(2,'0');}
 function curDateStr(){const d=new Date();return String(d.getFullYear())+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');}
@@ -1076,11 +1173,20 @@ function dnum(s){const m=String(s||'').match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{
 let partnerDir={};
 function pdKey(v){return vinNorm(v);}
 function pdLoad(){try{const s=localStorage.getItem('partner_dir_v1');if(s)partnerDir=JSON.parse(s);}catch(e){}}
-function pdSave(){try{localStorage.setItem('partner_dir_v1',JSON.stringify(partnerDir));}catch(e){}}
+function pdSave(){lsSave(SPD);}
 function pdMerge(vin,name){const k=pdKey(vin);if(!k)return;name=String(name||'').trim();if(name&&!partnerDir[k])partnerDir[k]=name;}
 function pdMergeAll(){entryData.forEach(r=>pdMerge(r.vin,r.name));(napData||[]).forEach(r=>pdMerge(r.vin,r.name));pdSave();}
 function pdLookup(vin){return partnerDir[pdKey(vin)]||'';}
-function deleteRow(i){entryData.splice(i,1);renderEntry();autoSave();}
+function deleteRow(i){
+  const r=entryData[i],next=entryData[i+1];
+  entryData.splice(i,1);renderEntry();autoSave();
+  if(!r.vin&&!r.name&&!r.docnum&&!r.base&&!r.vat&&!r.comment)return; // празен ред — няма какво да се връща
+  offerUndo(`Изтрит ред: ${r.docnum?'№ '+r.docnum:'без №'} · ${r.name||r.vin||'без име'}`,()=>{
+    const at=next?entryData.indexOf(next):-1;
+    entryData.splice(at>=0?at:Math.min(i,entryData.length),0,r);
+    renderEntry();autoSave();
+  });
+}
 // Авто-попълване по ВИН: взима НАЙ-СКОРОШНИЯ предишен ред със същия ВИН (само мои въведени редове)
 function vinAutofill(i){
   const vin=String(entryData[i].vin||'').trim();
@@ -1088,11 +1194,11 @@ function vinAutofill(i){
   let src=null;
   for(let j=0;j<entryData.length;j++){
     if(j===i)continue;
-    if(String(entryData[j].vin||'').trim()===vin)src=entryData[j]; // последният съвпадащ остава
+    if(String(entryData[j].vin||'').trim()===vin&&(!src||dnum(entryData[j].date)>dnum(src.date)))src=entryData[j]; // най-скорошният по дата
   }
   if(!src)return afterAutofill();
   if(!String(entryData[i].name||'').trim()&&src.name)entryData[i].name=src.name;
-  if(!String(entryData[i].comment||'').trim()&&src.comment)entryData[i].comment=src.comment;
+  if(!String(entryData[i].comment||'').trim()&&src.comment&&!/^Валута:/.test(src.comment))entryData[i].comment=src.comment;
   // плащане: попълва се само ако още е по подразбиране „Банка" и източникът има друго
   if((entryData[i].payment||'Банка')==='Банка'&&src.payment)entryData[i].payment=src.payment;
   afterAutofill();
@@ -1102,16 +1208,29 @@ function vinAutofill(i){
   }
 }
 function updateRow(i,field,val){
+  const old={...entryData[i]};
   entryData[i][field]=val;
   if(field==='vin')vinAutofill(i);
+  if(field==='period')offerConvert(i,old.period);
   if(field==='name'||field==='vin'){pdMerge(entryData[i].vin,entryData[i].name);pdSave();}
   if(field==='date'){
     const cur=String(entryData[i].period||'').trim();
     if(!cur||cur===curPeriod()){const p=dateToPeriod(val);if(p)entryData[i].period=p;} // Период от датата (презаписваем)
   }
+  if(field==='payment'||field==='date'||field==='vin')autoPaid(entryData[i],old.payment,old.date);
   autoSave();
   syncRowInputs(i);
+  if(field==='period'||field==='date')updateEntryTotals();
   if(field==='vin'||field==='docnum')refreshDupHighlight();
+}
+// Ръчна смяна на периода през границата 2025/2026: предлага превалутиране на сумите
+function offerConvert(i,oldPer){
+  const r=entryData[i];
+  if(!crossCur(oldPer,r.period)||(!parseNum(r.base)&&!parseNum(r.vat)))return;
+  const toE=curOf(r.period)==='EUR';
+  const conv=v=>{const n=parseNum(v);return n===null?'':normAmt(toE?n/EUR_RATE:n*EUR_RATE);};
+  const base=conv(r.base),vat=conv(r.vat),from=curSign(oldPer),to=curSign(r.period);
+  if(confirm(`Новият период се отчита в ${toE?'евро':'левове'}. Да превалутирам ли сумите?\n\nОснова: ${r.base||'—'}${from} → ${base||'—'}${to}\nДДС: ${r.vat||'—'}${from} → ${vat||'—'}${to}\n\nОК = превалутирай\nОтказ = остави числата както са`)){r.base=base;r.vat=vat;}
 }
 // Въвеждане на сума: нормализира към „xx,xx" при напускане на полето
 function updateNum(i,field,val){
@@ -1121,12 +1240,14 @@ function updateNum(i,field,val){
   if(tr){const inp=tr.querySelector(`input[data-f="${field}"]`);if(inp&&document.activeElement!==inp)inp.value=entryData[i][field];}
   updateEntryTotals();
 }
-function toggleEntrySort(){entrySortAsc=!entrySortAsc;document.getElementById('entrySortDir').textContent=entrySortAsc?'↑ Възх.':'↓ Низх.';renderEntry();}
+function toggleEntrySort(){newRows.clear();entrySortAsc=!entrySortAsc;document.getElementById('entrySortDir').textContent=entrySortAsc?'↑ Възх.':'↓ Низх.';renderEntry();}
 function getSortedEntry(){
   const field=document.getElementById('entrySortField').value;
   const indexed=entryData.map((r,i)=>({...r,_orig:i}));
   if(!field)return indexed;
   return[...indexed].sort((a,b)=>{
+    const na=newRows.has(entryData[a._orig]),nb=newRows.has(entryData[b._orig]);
+    if(na||nb)return na&&nb?a._orig-b._orig:(na?-1:1);
     let av=a[field]||'',bv=b[field]||'';
     if(field==='base'||field==='vat'){av=nv(av);bv=nv(bv);}
     else if(field==='date'||field==='paydate'){av=dnum(av);bv=dnum(bv);}
@@ -1160,7 +1281,7 @@ function renderEntry(){
       <td><select data-f="payment" class="me-select" onchange="updateRow(${i},'payment',this.value)" style="width:100px">${pmOpts}</select></td>
       <td><input data-f="paydate" class="me-input" value="${esc(r.paydate)}" placeholder="дд.мм.гггг" onchange="updateRow(${i},'paydate',this.value)" onkeydown="tabNext(event,this)" style="width:86px"></td>
       <td><input data-f="comment" class="me-input" value="${esc(r.comment)}" placeholder="Бележка..." onchange="updateRow(${i},'comment',this.value)" onkeydown="tabNext(event,this)" style="width:106px"></td>
-      <td><button class="me-del" onclick="deleteRow(${i})" title="Изтрий">✕</button></td>
+      <td><button class="me-del" tabindex="-1" onclick="deleteRow(${i})" title="Изтрий">✕</button></td>
     </tr>`;
   }).join('');
   updateEntryTotals();
@@ -1172,13 +1293,15 @@ function updateEntryTotals(){
   let list=entryData;
   if(q)list=entryData.filter(r=>[r.vin,r.name,r.docnum,r.comment,r.period].join(' ').toLowerCase().includes(q));
   if(!entryData.length){tot.style.display='none';return;}
-  let tb=0,tv=0;list.forEach(r=>{tb+=parseNum(r.base)||0;tv+=parseNum(r.vat)||0;});
+  const tb=sumCur(list,r=>nv(r.base)),tv=sumCur(list,r=>nv(r.vat)),tt={BGN:tb.BGN+tv.BGN,EUR:tb.EUR+tv.EUR};
+  const mixed=Math.abs(tt.BGN)>=0.005&&Math.abs(tt.EUR)>=0.005;
   const filt=q?' (филтрирани)':'';
   tot.style.display='flex';
   tot.innerHTML=`<span style="color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;font-size:10px;font-family:var(--font);font-weight:700">Σ Сборове${filt}</span>`+
-    `<span>Основа: <strong style="color:var(--blue)">${fmtComma(tb)} лв</strong></span>`+
-    `<span>ДДС: <strong style="color:var(--amber)">${fmtComma(tv)} лв</strong></span>`+
-    `<span>Общо: <strong style="color:var(--accent2)">${fmtComma(tb+tv)} лв</strong></span>`+
+    `<span>Основа: <strong style="color:var(--blue)">${sumText(tb,fmtComma)}</strong></span>`+
+    `<span>ДДС: <strong style="color:var(--amber)">${sumText(tv,fmtComma)}</strong></span>`+
+    `<span>Общо: <strong style="color:var(--accent2)">${sumText(tt,fmtComma)}</strong></span>`+
+    (mixed?`<span>Всичко в евро: <strong>${fmtComma(tt.EUR+tt.BGN/EUR_RATE)} €</strong></span>`:'')+
     `<span style="color:var(--ink3)">${list.length} ${list.length===1?'ред':'реда'}</span>`;
 }
 // Опреснява само даден ред (без пренареждане/пре-рисуване на цялата таблица) — пази фокуса
@@ -1204,30 +1327,29 @@ function tabNext(e,el){
   if(e.key==='Enter'||e.key==='Tab'){
     const all=[...document.querySelectorAll('#entryBody .me-input,#entryBody .me-select')];
     const i=all.indexOf(el);
-    // т.А: от последното поле на последния ред → нов ред (само без търсене/сортиране и не при Shift+Tab)
-    if(i===all.length-1&&!e.shiftKey){
-      const q=(document.getElementById('entrySearch')||{}).value||'';
+    // т.А: от последното поле на най-горния ред → нов ред отгоре (без търсене и не при Shift+Tab;
+    // при сортиране — само ако горният ред е току-що добавен)
+    const tr=el.closest('tr');
+    if(el.dataset.f==='comment'&&!tr.previousElementSibling&&!e.shiftKey){
       const sf=(document.getElementById('entrySortField')||{}).value||'';
-      if(!q.trim()&&!sf){
+      if(!getEntryFilter()&&(!sf||newRows.has(entryData[+tr.dataset.oi]))){
         e.preventDefault();
-        const last=entryData.length-1;
-        if(last>=0)entryData[last].comment=el.value; // запазваме написания коментар преди пре-рендер
-        addRow();
+        addRow(); // addRows първо записва написаното в полето
         return;
       }
-      return;
     }
-    if(e.key==='Enter')e.preventDefault();
+    if(e.key==='Tab')return;            // Tab и Shift+Tab ги мести самият браузър
+    e.preventDefault();
     if(i<all.length-1)all[i+1].focus();
   }
 }
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
 function clearEntry(){guardClear(doClearEntry,'Изчистване на Файл Б','Ще се изтрият всички въведени редове във Файл Б.');}
-function doClearEntry(){entryData=[];renderEntry();autoSave();}
+function doClearEntry(){entryData=[];clearUndo();renderEntry();autoSave();}
 function copyFromNap(){
   if(!napData.length){showEntryMsg('Няма заредени данни от НАП.','err');return;}
   if(entryData.length&&!confirm('Ще добави редовете от НАП. Продължи?'))return;
-  napData.forEach(r=>addRow({...r,payment:'Банка',paydate:'',comment:''}));
+  addRows(napData.map(r=>({...r,payment:'Банка',paydate:'',comment:''})));
   showEntryMsg(`✓ Добавени ${napData.length} реда от НАП.`,'ok');
 }
 // ══════ Счетоводен дневник на покупките (Приложение 11, .xls/.xlsx от счетоводството) ══════
@@ -1283,16 +1405,29 @@ function loadPurchaseDiary(inp){
     if(res.error){showEntryMsg(res.error,'err');return;}
     const rows=res.rows,period=res.period;
     if(!rows.length){showEntryMsg('Не намирам редове с данни в дневника.','err');return;}
-    if(entryData.length&&!confirm(`Дневникът съдържа ${rows.length} реда за период ${period||'(неизвестен)'}.\n\nОК = ДОБАВИ към текущите ${entryData.length} реда\nОтказ = ЗАМЕНИ всички текущи редове`)){
-      entryData=rows;
-    }else{
-      entryData=entryData.concat(rows);
-    }
-    rows.forEach(r=>pdMerge(r.vin,r.name));pdSave();
-    renderEntry();autoSave();
-    showEntryMsg(`✓ Заредени ${rows.length} реда от счетоводния дневник (период ${period||'?'}).`,'ok');
+    const apply=replace=>{
+      if(replace){entryData=rows;clearUndo();}
+      else{entryData=rows.concat(entryData);rows.forEach(r=>newRows.add(r));}
+      rows.forEach(r=>pdMerge(r.vin,r.name));pdSave();
+      renderEntry();autoSave();
+      showEntryMsg(`✓ Заредени ${rows.length} реда от счетоводния дневник (период ${period||'?'}).`,'ok');
+    };
+    if(!entryData.length){apply(true);return;}
+    _diaryApply=apply;
+    document.getElementById('diaryMsg').textContent=`Дневникът съдържа ${rows.length} реда за период ${period?periodLabel(period):'(неизвестен)'}. Във Файл Б вече има ${entryData.length} реда. Какво да направя?`;
+    document.getElementById('diaryModal').classList.add('open');
   }catch(err){showEntryMsg('Грешка при четене на дневника: '+err.message,'err');}};
   r.readAsArrayBuffer(file);
+}
+
+let _diaryApply=null;
+function diaryChoice(choice){
+  document.getElementById('diaryModal').classList.remove('open');
+  const apply=_diaryApply;_diaryApply=null;
+  if(!apply)return;
+  if(choice==='add')apply(false);
+  else if(choice==='replace')guardClear(()=>apply(true),'Замяна на Файл Б',`Всички ${entryData.length} реда във Файл Б ще бъдат изтрити и заменени с редовете от дневника.`);
+  else showEntryMsg('Дневникът не е зареден. Файл Б е без промяна.','info');
 }
 
 // ══════════════════════════ ТРОЙНА ПРОВЕРКА ══════════════════════════
@@ -1306,7 +1441,7 @@ function removeAcctFile(id){
   if(!confirm(`Да премахна ли дневника „${f.name}" (${f.count} реда)?\n\nОсталите дневници, НАП и Файл Б остават.`))return;
   acctFiles=acctFiles.filter(x=>x.id!==id);
   rebuildAcct();tripleRows=[];
-  try{localStorage.setItem(SA,JSON.stringify(acctData));localStorage.setItem(SAM,JSON.stringify(acctFiles));}catch(_){}
+  lsSave(SA);lsSave(SAM);[...saveFails].forEach(lsSave);   // освободено е място — опитва пак незаписаното
   updateAcctInfo();renderFileStrips();
   const ts=document.getElementById('tripleStats');if(ts)ts.style.display='none';
   showMsg('msgTriple',`Дневникът „${esc(f.name)}" е премахнат. Остават ${acctFiles.length} ${acctFiles.length===1?'дневник':'дневника'}.`,'info');
@@ -1321,7 +1456,7 @@ function loadAcctFile(inp){
     const rows=res.rows.map(r=>({vin:r.vin,name:r.name,period:r.period,docnum:r.docnum,doctype:r.doctype,date:r.date,base:nv(r.base),vat:nv(r.vat)}));
     acctFiles.push({id:'a'+Date.now(),name:file.name,size:file.size,at:new Date().toISOString(),period:res.period||'',count:rows.length,rows});
     rebuildAcct();
-    try{localStorage.setItem(SA,JSON.stringify(acctData));localStorage.setItem(SAM,JSON.stringify(acctFiles));}catch(_){}
+    lsSave(SA);lsSave(SAM);
     rows.forEach(r=>pdMerge(r.vin,r.name));pdSave();
     updateAcctInfo();renderFileStrips();
     showMsg('msgTriple',`✓ Добавен дневник „${esc(file.name)}" (${rows.length} реда, период ${res.period||'?'}). Общо ${acctFiles.length} ${acctFiles.length===1?'дневник':'дневника'} · ${acctData.length} реда. Натисни „Направи тройна проверка".`,'ok');
@@ -1332,7 +1467,7 @@ function clearAcct(){
   if(!acctFiles.length)return;
   if(!confirm(`Да премахна ли ВСИЧКИ ${acctFiles.length} счетоводни дневника?\n\nНАП и Файл Б остават непокътнати.`))return;
   acctData=[];acctFiles=[];acctMeta=null;tripleRows=[];
-  try{localStorage.removeItem(SA);localStorage.removeItem(SAM);}catch(_){}
+  lsDel(SA,SAM);
   updateAcctInfo();renderFileStrips();
   document.getElementById('tripleStats').style.display='none';
   showMsg('msgTriple','Всички дневници са изчистени.','info');
@@ -1341,38 +1476,38 @@ function runTriple(){
   clearMsg('msgTriple');
   if(!napData.length)return showMsg('msgTriple','Зареди Файл А от НАП (таб „Файл А").','err');
   if(!acctData.length)return showMsg('msgTriple','Зареди счетоводния дневник (бутонът горе).','err');
-  const napMap={},bMap={},cMap={};
-  napData.forEach(r=>{const k=matchKey(r);if(!napMap[k])napMap[k]=r;});
-  entryData.forEach(r=>{const k=matchKey(r);if(!bMap[k])bMap[k]=r;});
-  acctData.forEach(r=>{const k=matchKey(r);if(!cMap[k])cMap[k]=r;});
+  const napMap=groupByKey(napData),bMap=groupByKey(entryData),cMap=groupByKey(acctData);
   const keys=new Set([...Object.keys(napMap),...Object.keys(bMap),...Object.keys(cMap)]);
   tripleRows=[];
   keys.forEach(k=>{
-    const a=napMap[k],b=bMap[k],c=cMap[k];const any=a||b||c;
+    const a=(napMap[k]||[])[0],b=(bMap[k]||[])[0],c=(cMap[k]||[])[0];const any=a||b||c;
+    const dups=k==='|||'?[]:[['НАП',napMap],['Счет.',cMap],['Твои',bMap]].filter(([,m])=>(m[k]||[]).length>1).map(([n])=>n); // източници с повторена фактура
+    const perA=a?a.period:'',perB=b?b.period:'',perC=c?c.period:'';
     const baseA=a?nv(a.base):null,baseB=b?nv(b.base):null,baseC=c?nv(c.base):null;
     const vatA=a?nv(a.vat):null,vatB=b?nv(b.vat):null,vatC=c?nv(c.vat):null;
-    const dAC=(a&&c)?Math.round((baseA-baseC)*100)/100:null;
-    const dAB=(a&&b)?Math.round((baseA-baseB)*100)/100:null;
+    const dAC=(a&&c)?amtDiff(baseA,perA,baseC,perC):null,dAB=(a&&b)?amtDiff(baseA,perA,baseB,perB):null;
+    const dVAC=(a&&c)?amtDiff(vatA,perA,vatC,perC):null,dVAB=(a&&b)?amtDiff(vatA,perA,vatB,perB):null;
     const missing=(!a||!b||!c);
-    const hasDiff=(dAC!==null&&dAC!==0)||(dAB!==null&&dAB!==0);
-    const perA=a?a.period:'',perB=b?b.period:'',perC=c?c.period:'';
+    const baseDiff=!!dAC||!!dAB,vatDiff=!!dVAC||!!dVAB,hasDiff=baseDiff||vatDiff;
+    const curMix=(!!dAC&&looksLikeCurMix(baseA,perA,baseC,perC))||(!!dAB&&looksLikeCurMix(baseA,perA,baseB,perB));
     const pers=[perA,perB,perC].filter(Boolean).map(String);
     const perDiff=pers.length>1&&new Set(pers).size>1;   // има поне 2 различни периода
     let status;
     if(missing)status='miss';
     else if(hasDiff)status='diff';
+    else if(dups.length)status='dup';                    // сумите съвпадат, но някъде фактурата е два пъти
     else if(perDiff)status='period';                     // трите съвпадат по суми, но различен период
     else status='match';
     tripleRows.push({vin:any.vin||'',name:any.name||'',period:any.period||'',periodA:perA,periodB:perB,periodC:perC,perDiff,docnum:any.docnum||'',
       dateA:a?a.date:'',dateB:b?b.date:'',dateC:c?c.date:'',
-      baseA,baseB,baseC,vatA,vatB,vatC,dAC,dAB,inA:!!a,inB:!!b,inC:!!c,
+      baseA,baseB,baseC,vatA,vatB,vatC,dAC,dAB,dVAC,dVAB,baseDiff,vatDiff,hasDiff,curMix,dups,inA:!!a,inB:!!b,inC:!!c,
       status,_k:k});
   });
   markProbableTriple();
   document.getElementById('t3A').textContent=napData.length;
   document.getElementById('t3B').textContent=entryData.length;
   document.getElementById('t3C').textContent=acctData.length;
-  document.getElementById('t3Diff').textContent=tripleRows.filter(r=>r.status==='diff').length;
+  document.getElementById('t3Diff').textContent=tripleRows.filter(r=>r.hasDiff).length;
   document.getElementById('t3Match').textContent=tripleRows.filter(r=>r.status==='match'||r.status==='period').length;
   const periods=[...new Set(tripleRows.flatMap(r=>[r.periodA,r.periodB,r.periodC]).map(String).filter(p=>p&&p!=='undefined'))].sort();
   document.getElementById('triplePeriod').innerHTML='<option value="">Всички периоди</option>'+periods.map(p=>`<option>${p}</option>`).join('');
@@ -1381,14 +1516,15 @@ function runTriple(){
   document.querySelectorAll('#tab-triple .filter-chip').forEach(b=>b.classList.remove('active'));
   document.querySelector('#tab-triple .filter-chip').classList.add('active');
   renderTriple();
-  const diffs=tripleRows.filter(r=>r.status==='diff').length,miss=tripleRows.filter(r=>r.status==='miss').length;
+  const diffs=tripleRows.filter(r=>r.hasDiff).length,dupn=tripleRows.filter(r=>r.dups.length).length,miss=tripleRows.filter(r=>r.status==='miss').length;
   const perd=tripleRows.filter(r=>r.status==='period').length;
   const prob=tripleRows.filter(r=>r._prob&&r.inA).length;
-  if(diffs+miss===0&&perd===0)showMsg('msgTriple','✓ Трите източника съвпадат навсякъде!','ok');
+  if(diffs+miss+dupn===0&&perd===0)showMsg('msgTriple','✓ Трите източника съвпадат навсякъде!','ok');
   else{
     const parts=[];
     if(diffs)parts.push(`${diffs} с разлики`);
     if(miss)parts.push(`${miss} липсват в източник`);
+    if(dupn)parts.push(`⧉ ${dupn} записани двойно`);
     if(perd)parts.push(`⏱ ${perd} различен период`);
     let m='⚠ '+parts.join(', ')+'.';
     if(prob)m+=` &nbsp;·&nbsp; ≈ ${prob} вероятни съвпадения.`;
@@ -1401,8 +1537,8 @@ function markProbableTriple(){
   const inNap=tripleRows.filter(r=>r.inA&&(!r.inB||!r.inC));
   const noNap=tripleRows.filter(r=>!r.inA);
   if(!inNap.length||!noNap.length)return;
-  const gA=r=>({vin:vinNorm(r.vin),docnum:r.docnum,date:r.dateA,base:r.baseA,vat:r.vatA});
-  const gB=r=>({vin:vinNorm(r.vin),docnum:r.docnum,date:r.dateB||r.dateC,base:r.baseB!==null?r.baseB:r.baseC,vat:r.vatB!==null?r.vatB:r.vatC});
+  const gA=r=>({vin:vinNorm(r.vin),docnum:r.docnum,date:r.dateA,per:r.periodA,base:r.baseA,vat:r.vatA});
+  const gB=r=>({vin:vinNorm(r.vin),docnum:r.docnum,date:r.dateB||r.dateC,per:r.baseB!==null?r.periodB:r.periodC,base:r.baseB!==null?r.baseB:r.baseC,vat:r.vatB!==null?r.vatB:r.vatC});
   const pairs=findProbable(inNap,noNap,gA,gB);
   pairs.forEach(p=>{
     const src=[];if(p.b.inB)src.push('Твои');if(p.b.inC)src.push('Счет.');
@@ -1416,19 +1552,22 @@ function renderTriple(){
   const pf=document.getElementById('triplePeriod').value;
   let rows=tripleRows.slice();
   if(tripleFilter==='probable')rows=rows.filter(r=>!!r._prob);
+  else if(tripleFilter==='diff')rows=rows.filter(r=>r.hasDiff);
+  else if(tripleFilter==='dup')rows=rows.filter(r=>r.dups.length);
   else if(tripleFilter!=='all')rows=rows.filter(r=>r.status===tripleFilter);
   if(q)rows=rows.filter(r=>[r.vin,r.name,r.docnum,r.periodA,r.periodB,r.periodC].join(' ').toLowerCase().includes(q));
   if(pf)rows=rows.filter(r=>String(r.periodA)===pf||String(r.periodB)===pf||String(r.periodC)===pf);
   const body=document.getElementById('tripleBody');
   if(!rows.length){body.innerHTML=`<tr><td colspan="16" style="text-align:center;padding:2rem;color:var(--ink3)">Няма резултати</td></tr>`;return;}
-  const dcell=(v)=>v===null?'—':(v===0?`<span style="color:var(--ink3)">0.00</span>`:`<span class="val-diff">${v>0?'+':''}${fmt(v)}</span>`);
+  const dcell=(v,p1,p2)=>v===null?'—':(v===0?`<span style="color:var(--ink3)">0.00</span>`:`<span class="val-diff">${v>0?'+':''}${fmt(v)}${dSign(p1,p2)}</span>`);
+  const vcell=(v,p,d,p1)=>d?`<span class="val-diff" title="Разлика спрямо НАП: ${d>0?'+':''}${fmt(d)}${dSign(p1,p)}">${fmtP(v,p)}</span>`:fmtP(v,p);
   const pcell=(p,color)=>p?`<span class="mono" style="color:${color}">${esc(p)}</span>`:'<span style="color:var(--ink3)">—</span>';
   body.innerHTML=rows.map((r,i)=>{
-    let cls=r.status==='diff'?'r-diff':r.status==='miss'?'r-ona':r.status==='period'?'r-period':'';
+    let cls=r.hasDiff?'r-diff':r.status==='miss'?'r-ona':r.status==='dup'?'r-prob':r.status==='period'?'r-period':'';
     if(r._prob)cls='r-prob';
     let badge;
     if(r.status==='match')badge='<span class="badge bd-match">✓ Съвпада</span>';
-    else if(r.status==='diff')badge='<span class="badge bd-diff">⚠ Разлика</span>';
+    else if(r.status==='diff'||r.status==='dup')badge='';   // добавят се по-долу
     else if(r.status==='period')badge='<span class="badge bd-period" title="Сумите съвпадат, но източниците са декларирали в различен период">⏱ Различен период</span>';
     else{const m=[];if(!r.inA)m.push('НАП');if(!r.inC)m.push('Счет.');if(!r.inB)m.push('Твои');badge=`<span class="badge bd-ona">Липсва: ${m.join(', ')}</span>`;}
     if(r._prob){
@@ -1439,6 +1578,11 @@ function renderTriple(){
         <span style="font-size:9px;color:var(--ink3);font-family:var(--mono);white-space:nowrap">${side} <strong style="color:var(--dup)">${esc(m.docnum)}</strong></span>
       </div>`;
     }
+    const extra=[];
+    if(r.hasDiff)extra.push(`<span class="badge bd-diff">⚠ Разлика${r.baseDiff?'':' в ДДС'}</span>`);
+    if(r.curMix)extra.push(CUR_MIX_BADGE);
+    if(r.dups.length)extra.push(`<span class="badge bd-prob" title="Същата фактура (ВИН + №) се среща повече от веднъж">⧉ Двойно: ${r.dups.join(', ')}</span>`);
+    if(extra.length)badge=`<div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start">${badge}${extra.join('')}</div>`;
     return`<tr class="${cls}">
       <td style="color:var(--ink3);font-size:10px">${i+1}</td>
       <td class="mono">${esc(r.vin)||'—'}</td><td class="wide">${esc(r.name)||'—'}</td>
@@ -1446,23 +1590,23 @@ function renderTriple(){
       <td>${pcell(r.periodB,'var(--accent2)')}</td>
       <td>${pcell(r.periodC,'var(--amber)')}</td>
       <td class="mono">${esc(r.docnum)||'—'}</td>
-      <td class="val-a">${r.baseA!==null?fmt(r.baseA):'—'}</td>
-      <td class="val-b">${r.baseC!==null?fmt(r.baseC):'—'}</td>
-      <td>${dcell(r.dAC)}</td>
-      <td class="val-b">${r.baseB!==null?fmt(r.baseB):'—'}</td>
-      <td>${dcell(r.dAB)}</td>
-      <td class="mono">${r.vatA!==null?fmt(r.vatA):'—'}</td>
-      <td class="mono">${r.vatC!==null?fmt(r.vatC):'—'}</td>
-      <td class="mono">${r.vatB!==null?fmt(r.vatB):'—'}</td>
+      <td class="val-a">${fmtP(r.baseA,r.periodA)}</td>
+      <td class="val-b">${fmtP(r.baseC,r.periodC)}</td>
+      <td>${dcell(r.dAC,r.periodA,r.periodC)}</td>
+      <td class="val-b">${fmtP(r.baseB,r.periodB)}</td>
+      <td>${dcell(r.dAB,r.periodA,r.periodB)}</td>
+      <td class="mono">${fmtP(r.vatA,r.periodA)}</td>
+      <td class="mono">${vcell(r.vatC,r.periodC,r.dVAC,r.periodA)}</td>
+      <td class="mono">${vcell(r.vatB,r.periodB,r.dVAB,r.periodA)}</td>
       <td>${badge}</td>
     </tr>`;
   }).join('');
 }
 function exportTripleXlsx(){
   if(!tripleRows.length){showMsg('msgTriple','Първо направи тройна проверка.','err');return;}
-  const head=['ВИН','Наименование','Период НАП','Мой период','Период Счет.','№ Документ','Осн. НАП','Осн. Счет.','Δ НАП-Счет.','Осн. Твои','Δ НАП-Твои','ДДС НАП','ДДС Счет.','ДДС Твои','В НАП','В Счет.','В Твои','Статус'];
-  const stMap={diff:'Разлика',miss:'Липсва някъде',period:'Различен период',match:'Съвпада'};
-  const rows=[head,...tripleRows.map(r=>[r.vin,r.name,r.periodA||'',r.periodB||'',r.periodC||'',r.docnum,r.baseA??'',r.baseC??'',r.dAC??'',r.baseB??'',r.dAB??'',r.vatA??'',r.vatC??'',r.vatB??'',r.inA?'да':'не',r.inC?'да':'не',r.inB?'да':'не',stMap[r.status]])];
+  const head=['ВИН','Наименование','Период НАП','Мой период','Период Счет.','№ Документ','Осн. НАП','Осн. Счет.','Δ НАП-Счет.','Осн. Твои','Δ НАП-Твои','ДДС НАП','ДДС Счет.','ДДС Твои','В НАП','В Счет.','В Твои','Статус','Δ ДДС НАП-Счет.','Δ ДДС НАП-Твои','Двойно в','Валута НАП','Валута Счет.','Валута Твои'];
+  const stMap={diff:'Разлика',dup:'Двойно записана',miss:'Липсва някъде',period:'Различен период',match:'Съвпада'};
+  const rows=[head,...tripleRows.map(r=>[r.vin,r.name,r.periodA||'',r.periodB||'',r.periodC||'',r.docnum,r.baseA??'',r.baseC??'',r.dAC??'',r.baseB??'',r.dAB??'',r.vatA??'',r.vatC??'',r.vatB??'',r.inA?'да':'не',r.inC?'да':'не',r.inB?'да':'не',stMap[r.status],r.dVAC??'',r.dVAB??'',r.dups.join(', '),curOf(r.periodA),curOf(r.periodC),curOf(r.periodB)])];
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Тройна проверка');
   XLSX.writeFile(wb,'troyna_proverka_'+curPeriod()+'.xlsx');
@@ -1530,19 +1674,21 @@ function renderSummary(){
   if(!periods.length){body.innerHTML=`<tr><td colspan="12" style="text-align:center;padding:1.4rem;color:var(--ink3)">Няма заредени данни. Зареди НАП, Файл Б или дневник.</td></tr>`;return;}
   const z={base:0,vat:0,count:0,bank:0,cash:0};
   const tot={nap:{...z},mine:{...z},acc:{...z}};
+  const oneCur=new Set(periods.map(curOf)).size===1;                 // само една валута → общото е в нея, иначе в евро
+  const conv=(v,p,k)=>k==='count'||oneCur?(v||0):toEur(v||0,p);
   const cell=(v,c)=>`<td class="mono ${c||''}">${v?fmt(v):'<span style="color:var(--ink3)">—</span>'}</td>`;
   body.innerHTML=periods.map(p=>{
     const a=nap[p]||z,b=mine[p]||z,c=acc[p]||z;
-    ['base','vat','count','bank','cash'].forEach(k=>{tot.nap[k]+=a[k]||0;tot.mine[k]+=b[k]||0;tot.acc[k]+=c[k]||0;});
+    ['base','vat','count','bank','cash'].forEach(k=>{tot.nap[k]+=conv(a[k],p,k);tot.mine[k]+=conv(b[k],p,k);tot.acc[k]+=conv(c[k],p,k);});
     return `<tr>
-      <td class="mono" style="font-weight:600">${periodLabel(p)}</td>
+      <td class="mono" style="font-weight:600">${periodLabel(p)}<span style="color:var(--ink3);font-weight:400">${curSign(p)}</span></td>
       ${cell(a.base,'val-a')}${cell(a.vat,'val-a')}<td class="mono">${a.count||'<span style=\"color:var(--ink3)\">—</span>'}</td>
       ${cell(b.base,'val-b')}${cell(b.vat,'val-b')}<td class="mono">${b.count||'<span style=\"color:var(--ink3)\">—</span>'}</td>
       ${cell(b.bank)}${cell(b.cash)}
       ${cell(c.base)}${cell(c.vat)}<td class="mono">${c.count||'<span style=\"color:var(--ink3)\">—</span>'}</td>
     </tr>`;
   }).join('')+`<tr style="border-top:2px solid var(--ink);font-weight:700;background:var(--surface2)">
-      <td class="mono">ОБЩО</td>
+      <td class="mono">ОБЩО${oneCur?curSign(periods[0]):' в €'}</td>
       <td class="mono val-a">${fmt(tot.nap.base)}</td><td class="mono val-a">${fmt(tot.nap.vat)}</td><td class="mono">${tot.nap.count}</td>
       <td class="mono val-b">${fmt(tot.mine.base)}</td><td class="mono val-b">${fmt(tot.mine.vat)}</td><td class="mono">${tot.mine.count}</td>
       <td class="mono">${fmt(tot.mine.bank)}</td><td class="mono">${fmt(tot.mine.cash)}</td>
@@ -1550,7 +1696,7 @@ function renderSummary(){
     </tr>`;
 }
 function renderSalesSection(p){
-  document.getElementById('repSalesMonth').textContent=p?periodLabel(p):'—';
+  document.getElementById('repSalesMonth').textContent=p?periodLabel(p)+' ·'+curSign(p):'—';
   const body=document.getElementById('repSalesBody'),foot=document.getElementById('repSalesFoot');
   if(!p){body.innerHTML=`<tr><td colspan="6" style="text-align:center;padding:1rem;color:var(--ink3)">Няма избран месец</td></tr>`;foot.innerHTML='';return;}
   const md=salesData[p]||{};
@@ -1577,7 +1723,7 @@ function renderSalesSection(p){
   </tr>`;
 }
 function renderCashSection(p){
-  document.getElementById('repCashMonth').textContent=p?periodLabel(p):'—';
+  document.getElementById('repCashMonth').textContent=p?periodLabel(p)+' ·'+curSign(p):'—';
   const el=document.getElementById('repCash');
   if(!p){el.innerHTML='<div class="hint">Няма избран месец.</div>';return;}
   const s=salesForMonth(p);
@@ -1590,7 +1736,7 @@ function renderCashSection(p){
   const net=s.cash-buyCash;
   const box=(label,val,color,sub)=>`<div style="flex:1;min-width:150px;background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:12px 14px">
     <div style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);font-weight:700">${label}</div>
-    <div class="mono" style="font-size:18px;font-weight:700;color:${color};margin-top:3px">${fmt(val)} лв</div>
+    <div class="mono" style="font-size:18px;font-weight:700;color:${color};margin-top:3px">${fmtP(val,p)}</div>
     ${sub?`<div style="font-size:10px;color:var(--ink3);margin-top:2px">${sub}</div>`:''}
   </div>`;
   el.innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:stretch">
@@ -1611,7 +1757,7 @@ function reportDeferred(){
     const ei=bIdx[matchKey(a)];if(ei===undefined)return;const b=entryData[ei];
     const shift=periodDiff(a.period,b.period);
     if(shift===null||shift===0)return;
-    if(Math.abs(nv(a.base)-nv(b.base))>=0.005)return; // само реални „същи" фактури
+    if(amtDiff(nv(a.base),a.period,nv(b.base),b.period)!==0)return; // само реални „същи" фактури (левове ↔ евро по курса)
     out.push({vin:a.vin,name:a.name,docnum:a.docnum,pNap:a.period,pMine:b.period,shift,base:nv(a.base),vat:nv(a.vat)});
   });
   return out.sort((x,y)=>y.shift-x.shift);
@@ -1628,7 +1774,8 @@ function reportUnused(){
   });
   return out.sort((x,y)=>(y.elapsed??-99)-(x.elapsed??-99));
 }
-function flagFor(n){if(n===null||n===undefined)return{ic:'',cls:''};if(n>=12)return{ic:'🔴',cls:'r-diff'};if(n>=11)return{ic:'🟡',cls:'r-period'};return{ic:'',cls:''};}
+// 12-ият следващ период още е в срок (чл. 72, ал. 1 ЗДДС); след него правото се погасява
+function flagFor(n){if(n===null||n===undefined)return{ic:'',cls:''};if(n>12)return{ic:'🔴',cls:'r-diff'};if(n>=11)return{ic:'🟡',cls:'r-period'};return{ic:'',cls:''};}
 function renderChl72(){
   const el=document.getElementById('repChl72');
   if(!napData.length){el.innerHTML='<div class="hint">Зареди Файл А от НАП, за да следиш сроковете.</div>';return;}
@@ -1640,14 +1787,14 @@ function renderChl72(){
   html+=`<div style="font-size:12px;font-weight:700;margin:6px 0 4px">Неползван данъчен кредит (в НАП, липсва във Файл Б) — близо до / над срока: <span style="color:${expUnused.length?'var(--accent)':'var(--ink3)'}">${expUnused.length}</span></div>`;
   if(expUnused.length){
     html+=`<div class="table-wrap"><table class="data-table"><thead><tr><th></th><th>ВИН</th><th>Доставчик</th><th>№</th><th>Период НАП</th><th>Изминали периоди</th><th>Основа</th><th>ДДС</th></tr></thead><tbody>`;
-    html+=expUnused.map(x=>{const f=flagFor(x.elapsed);return`<tr class="${f.cls}"><td>${f.ic}</td><td class="mono">${esc(x.vin)}</td><td class="wide">${esc(x.name)}</td><td class="mono">${esc(x.docnum)}</td><td class="mono">${periodLabel(x.pNap)}</td><td class="mono" style="font-weight:700">${x.elapsed}</td><td class="mono val-a">${fmt(x.base)}</td><td class="mono val-a">${fmt(x.vat)}</td></tr>`;}).join('');
+    html+=expUnused.map(x=>{const f=flagFor(x.elapsed);return`<tr class="${f.cls}"><td>${f.ic}</td><td class="mono">${esc(x.vin)}</td><td class="wide">${esc(x.name)}</td><td class="mono">${esc(x.docnum)}</td><td class="mono">${periodLabel(x.pNap)}</td><td class="mono" style="font-weight:700">${x.elapsed}</td><td class="mono val-a">${fmtP(x.base,x.pNap)}</td><td class="mono val-a">${fmtP(x.vat,x.pNap)}</td></tr>`;}).join('');
     html+=`</tbody></table></div>`;
   }else html+=`<div class="hint" style="margin-bottom:10px">✓ Няма неползван ДК близо до срока.</div>`;
   // Отложен ДК близо до срока
   html+=`<div style="font-size:12px;font-weight:700;margin:12px 0 4px">Отложен ДК близо до срока (ползван след ≥11 периода): <span style="color:${nearDef.length?'var(--accent)':'var(--ink3)'}">${nearDef.length}</span></div>`;
   if(nearDef.length){
     html+=`<div class="table-wrap"><table class="data-table"><thead><tr><th></th><th>ВИН</th><th>Доставчик</th><th>№</th><th>Период НАП</th><th>Мой период</th><th>Изместване</th><th>Основа</th></tr></thead><tbody>`;
-    html+=nearDef.map(x=>{const f=flagFor(x.shift);return`<tr class="${f.cls}"><td>${f.ic}</td><td class="mono">${esc(x.vin)}</td><td class="wide">${esc(x.name)}</td><td class="mono">${esc(x.docnum)}</td><td class="mono">${periodLabel(x.pNap)}</td><td class="mono">${periodLabel(x.pMine)}</td><td class="mono" style="font-weight:700">+${x.shift}</td><td class="mono val-a">${fmt(x.base)}</td></tr>`;}).join('');
+    html+=nearDef.map(x=>{const f=flagFor(x.shift);return`<tr class="${f.cls}"><td>${f.ic}</td><td class="mono">${esc(x.vin)}</td><td class="wide">${esc(x.name)}</td><td class="mono">${esc(x.docnum)}</td><td class="mono">${periodLabel(x.pNap)}</td><td class="mono">${periodLabel(x.pMine)}</td><td class="mono" style="font-weight:700">+${x.shift}</td><td class="mono val-a">${fmtP(x.base,x.pNap)}</td></tr>`;}).join('');
     html+=`</tbody></table></div>`;
   }else html+=`<div class="hint">✓ Няма отложен ДК близо до срока.</div>`;
   el.innerHTML=html;
@@ -1660,20 +1807,20 @@ function renderMismatch(){
   const realDiff=[],deferred=reportDeferred();
   napData.forEach(a=>{
     const ei=bIdx[matchKey(a)];if(ei===undefined)return;const b=entryData[ei];
-    const dB=Math.round((nv(a.base)-nv(b.base))*100)/100, dV=Math.round((nv(a.vat)-nv(b.vat))*100)/100;
-    if(dB!==0||dV!==0)realDiff.push({vin:a.vin,name:a.name,docnum:a.docnum,baseA:nv(a.base),baseB:nv(b.base),dB,vatA:nv(a.vat),vatB:nv(b.vat),dV});
+    const dB=amtDiff(nv(a.base),a.period,nv(b.base),b.period), dV=amtDiff(nv(a.vat),a.period,nv(b.vat),b.period);
+    if(dB!==0||dV!==0)realDiff.push({pA:a.period,pB:b.period,vin:a.vin,name:a.name,docnum:a.docnum,baseA:nv(a.base),baseB:nv(b.base),dB,vatA:nv(a.vat),vatB:nv(b.vat),dV});
   });
   let html='';
   html+=`<div style="font-size:12px;font-weight:700;margin:6px 0 4px">Реални разлики в сумите (НАП ↔ Файл Б): <span style="color:${realDiff.length?'var(--accent)':'#1a7a3a'}">${realDiff.length}</span></div>`;
   if(realDiff.length){
     html+=`<div class="table-wrap"><table class="data-table"><thead><tr><th>ВИН</th><th>Доставчик</th><th>№</th><th>Осн. НАП</th><th>Осн. Моя</th><th>Δ Основа</th><th>ДДС НАП</th><th>ДДС Моя</th><th>Δ ДДС</th></tr></thead><tbody>`;
-    html+=realDiff.map(x=>`<tr class="r-diff"><td class="mono">${esc(x.vin)}</td><td class="wide">${esc(x.name)}</td><td class="mono">${esc(x.docnum)}</td><td class="mono val-a">${fmt(x.baseA)}</td><td class="mono val-b">${fmt(x.baseB)}</td><td class="mono"><span class="val-diff">${x.dB>0?'+':''}${fmt(x.dB)}</span></td><td class="mono val-a">${fmt(x.vatA)}</td><td class="mono val-b">${fmt(x.vatB)}</td><td class="mono"><span class="val-diff">${x.dV>0?'+':''}${fmt(x.dV)}</span></td></tr>`).join('');
+    html+=realDiff.map(x=>`<tr class="r-diff"><td class="mono">${esc(x.vin)}</td><td class="wide">${esc(x.name)}</td><td class="mono">${esc(x.docnum)}</td><td class="mono val-a">${fmtP(x.baseA,x.pA)}</td><td class="mono val-b">${fmtP(x.baseB,x.pB)}</td><td class="mono"><span class="val-diff">${x.dB>0?'+':''}${fmt(x.dB)}${dSign(x.pA,x.pB)}</span></td><td class="mono val-a">${fmtP(x.vatA,x.pA)}</td><td class="mono val-b">${fmtP(x.vatB,x.pB)}</td><td class="mono"><span class="val-diff">${x.dV>0?'+':''}${fmt(x.dV)}${dSign(x.pA,x.pB)}</span></td></tr>`).join('');
     html+=`</tbody></table></div>`;
   }else html+=`<div class="hint" style="margin-bottom:10px">✓ Няма реални разлики в сумите.</div>`;
   html+=`<div style="font-size:12px;font-weight:700;margin:12px 0 4px">Отложен ДК — обединени фактури с различен период: <span style="color:${deferred.length?'#0a6ebd':'var(--ink3)'}">${deferred.length}</span></div>`;
   if(deferred.length){
     html+=`<div class="table-wrap"><table class="data-table"><thead><tr><th>ВИН</th><th>Доставчик</th><th>№</th><th>Период НАП</th><th>Мой период</th><th>Изместване</th><th>Основа</th><th>ДДС</th></tr></thead><tbody>`;
-    html+=deferred.map(x=>`<tr class="r-period"><td class="mono">${esc(x.vin)}</td><td class="wide">${esc(x.name)}</td><td class="mono">${esc(x.docnum)}</td><td class="mono">${periodLabel(x.pNap)}</td><td class="mono">${periodLabel(x.pMine)}</td><td class="mono" style="font-weight:700">${x.shift>0?'+':''}${x.shift}</td><td class="mono val-a">${fmt(x.base)}</td><td class="mono val-a">${fmt(x.vat)}</td></tr>`).join('');
+    html+=deferred.map(x=>`<tr class="r-period"><td class="mono">${esc(x.vin)}</td><td class="wide">${esc(x.name)}</td><td class="mono">${esc(x.docnum)}</td><td class="mono">${periodLabel(x.pNap)}</td><td class="mono">${periodLabel(x.pMine)}</td><td class="mono" style="font-weight:700">${x.shift>0?'+':''}${x.shift}</td><td class="mono val-a">${fmtP(x.base,x.pNap)}</td><td class="mono val-a">${fmtP(x.vat,x.pNap)}</td></tr>`).join('');
     html+=`</tbody></table></div>`;
   }else html+=`<div class="hint">✓ Няма обединени фактури с различен период.</div>`;
   el.innerHTML=html;
@@ -1685,46 +1832,48 @@ function exportReportsXlsx(){
   // Лист 1: Обобщение по месеци
   const nap=sumByPeriod(napData,false),mine=sumByPeriod(entryData,true),acc=sumByPeriod(acctData,false);
   const z={base:0,vat:0,count:0,bank:0,cash:0};
-  const sHead=['Месец','Осн. НАП','ДДС НАП','Бр. НАП','Осн. Моя','ДДС Моя','Бр. Моя','Банка (Файл Б)','Брой (Файл Б)','Осн. Счет.','ДДС Счет.','Бр. Счет.'];
+  const sHead=['Месец','Осн. НАП','ДДС НАП','Бр. НАП','Осн. Моя','ДДС Моя','Бр. Моя','Банка (Файл Б)','Брой (Файл Б)','Осн. Счет.','ДДС Счет.','Бр. Счет.','Валута'];
   const sRows=[sHead];
-  periods.forEach(p=>{const a=nap[p]||z,b=mine[p]||z,c=acc[p]||z;sRows.push([periodLabel(p),a.base,a.vat,a.count,b.base,b.vat,b.count,b.bank,b.cash,c.base,c.vat,c.count]);});
+  periods.forEach(p=>{const a=nap[p]||z,b=mine[p]||z,c=acc[p]||z;sRows.push([periodLabel(p),a.base,a.vat,a.count,b.base,b.vat,b.count,b.bank,b.cash,c.base,c.vat,c.count,curOf(p)]);});
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(sRows),'Обобщение по месеци');
   // Лист 2: Продажби по обект + каса
-  const salesRows=[['Месец','Обект','Банка (с ДДС)','Брой (с ДДС)','Общо с ДДС','Основа','ДДС']];
-  const cashRows=[['Месец','Продажби в брой','Покупки в брой','Нетен кеш']];
+  const salesRows=[['Месец','Обект','Банка (с ДДС)','Брой (с ДДС)','Общо с ДДС','Основа','ДДС','Валута']];
+  const cashRows=[['Месец','Продажби в брой','Покупки в брой','Нетен кеш','Валута']];
   Object.keys(salesData).sort().forEach(p=>{
-    OBJECTS.forEach(o=>{const e=(salesData[p]||{})[o.id]||{};const bank=nv(e.bank),cash=nv(e.cash),g=bank+cash,base=g/(1+VATRATE);salesRows.push([periodLabel(p),o.label,bank,cash,g,Math.round(base*100)/100,Math.round((g-base)*100)/100]);});
+    OBJECTS.forEach(o=>{const e=(salesData[p]||{})[o.id]||{};const bank=nv(e.bank),cash=nv(e.cash),g=bank+cash,base=g/(1+VATRATE);salesRows.push([periodLabel(p),o.label,bank,cash,g,Math.round(base*100)/100,Math.round((g-base)*100)/100,curOf(p)]);});
     const s=salesForMonth(p);let buyCash=0;entryData.forEach(r=>{if(String(r.period||'').replace(/\D/g,'')===p&&String(r.payment||'')==='Брой')buyCash+=nv(r.base)+nv(r.vat);});
-    cashRows.push([periodLabel(p),s.cash,buyCash,s.cash-buyCash]);
+    cashRows.push([periodLabel(p),s.cash,buyCash,s.cash-buyCash,curOf(p)]);
   });
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(salesRows),'Продажби по обект');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(cashRows),'Каса');
   // Лист 3: Срокове чл.72
   const un=reportUnused().filter(x=>x.elapsed!=null&&x.elapsed>=11),df=reportDeferred();
-  const chlRows=[['ТИП','ВИН','Доставчик','№','Период НАП','Мой период','Изминали/Изместване','Основа','ДДС']];
-  un.forEach(x=>chlRows.push(['Неползван ДК',x.vin,x.name,x.docnum,periodLabel(x.pNap),'',x.elapsed,x.base,x.vat]));
-  df.forEach(x=>chlRows.push(['Отложен ДК',x.vin,x.name,x.docnum,periodLabel(x.pNap),periodLabel(x.pMine),x.shift,x.base,x.vat]));
+  const chlRows=[['ТИП','ВИН','Доставчик','№','Период НАП','Мой период','Изминали/Изместване','Основа','ДДС','Валута']];
+  un.forEach(x=>chlRows.push(['Неползван ДК',x.vin,x.name,x.docnum,periodLabel(x.pNap),'',x.elapsed,x.base,x.vat,curOf(x.pNap)]));
+  df.forEach(x=>chlRows.push(['Отложен ДК',x.vin,x.name,x.docnum,periodLabel(x.pNap),periodLabel(x.pMine),x.shift,x.base,x.vat,curOf(x.pNap)]));
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(chlRows),'Срокове чл.72');
   XLSX.writeFile(wb,'spravki_'+curDateStr()+'.xlsx');
   showMsg('msgReports','✓ Справките са експортирани в XLSX (4 листа).','ok');
 }
 
+function openImport(){document.getElementById('importModal').classList.add('open');document.getElementById('importText').focus();}
 function closeImport(){document.getElementById('importModal').classList.remove('open');}
 function doImport(){
   const text=document.getElementById('importText').value.trim();if(!text)return;
-  let added=0;
+  const list=[];
   text.split(/\r?\n/).filter(l=>l.trim()).forEach(l=>{
     const sep=l.includes('\t')?'\t':';';
     const p=l.split(sep).map(c=>c.trim().replace(/^["']|["']$/g,''));
-    if(p.length>=2){addRow({vin:p[0]||'',name:p[1]||'',period:p[2]||'',docnum:p[3]||'',doctype:p[4]||'01 - Фактура',date:p[5]||'',base:p[6]||'',vat:p[7]||'',payment:p[8]||'Банка',paydate:p[9]||'',comment:p[10]||''});added++;}
+    if(!list.length&&/^(вин|vin|идент|еик|булстат)/i.test(p[0]))return; // копиран заглавен ред
+    if(p.length>=2){list.push({vin:p[0]||'',name:p[1]||'',period:p[2]||'',docnum:p[3]||'',doctype:p[4]||'01 - Фактура',date:p[5]||'',base:p[6]||'',vat:p[7]||'',payment:p[8]||'Банка',paydate:p[9]||'',comment:p[10]||''});}
   });
+  const added=list.length;if(added)addRows(list);
   closeImport();document.getElementById('importText').value='';
   showEntryMsg(`✓ Импортирани ${added} реда.`,'ok');
 }
 
 // ══════════════════════════ COMPARE ══════════════════════════
 function vinNorm(v){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^[A-Z]{2}(?=\d)/,'');}
-function makeKey(r){return vinNorm(r.vin)+'|||'+String(r.docnum||'').replace(/\s/g,'').replace(/^0+/,'')+'|||'+String(r.period||'');}
 // Ключ за сдвояване между източници: САМО ВИН + № (без период), за да не се цепи
 // една фактура на два реда, когато е декларирана в различни месеци.
 function matchKey(r){return vinNorm(r.vin)+'|||'+String(r.docnum||'').replace(/\s/g,'').replace(/^0+/,'');}
@@ -1732,6 +1881,40 @@ function matchKey(r){return vinNorm(r.vin)+'|||'+String(r.docnum||'').replace(/\
 function perNum(p){p=String(p||'').replace(/\D/g,'');if(p.length!==6)return null;const y=+p.slice(0,4),m=+p.slice(4,6);if(!y||m<1||m>12)return null;return y*12+(m-1);}
 function periodDiff(a,b){const na=perNum(a),nb=perNum(b);if(na===null||nb===null)return null;return nb-na;}
 function periodLabel(p){p=String(p||'').replace(/\D/g,'');if(p.length!==6)return String(p||'');return p.slice(0,4)+'-'+p.slice(4,6);}
+// Редовете, групирани по ВИН + № (за да се виждат и двойно въведените)
+function groupByKey(rows){const m={};rows.forEach(r=>{const k=matchKey(r);(m[k]=m[k]||[]).push(r);});return m;}
+
+// ══════════ ВАЛУТА ══════════
+// НАП определя валутата по данъчния период: до 12.2025 — левове, от 01.2026 — евро.
+const EUR_RATE=1.95583;
+const CUR_MIX_BADGE='<span class="badge bd-prob" title="Едната сума изглежда в левове, а другата в евро — провери валутата">лв ↔ € ?</span>';
+function curOf(p){const n=perNum(p);return n===null?'':(n<2026*12?'BGN':'EUR');}
+function curSign(p){const c=curOf(p);return c==='BGN'?' лв':c==='EUR'?' €':'';}
+function toEur(v,p){return curOf(p)==='BGN'?Math.round(v/EUR_RATE*100)/100:v;}
+function fmtP(v,p){return v===null||v===undefined||v===''?'—':fmt(v)+curSign(p);}
+function crossCur(pX,pY){const a=curOf(pX),b=curOf(pY);return !!a&&!!b&&a!==b;}
+function dSign(pX,pY){return crossCur(pX,pY)?' €':'';}
+// Разлика x − y. Ако периодите са в различна валута, смята в евро и приема 1 цент от закръгляне.
+function amtDiff(x,pX,y,pY){
+  if(!crossCur(pX,pY))return Math.round((x-y)*100)/100;
+  const d=Math.round((toEur(x,pX)-toEur(y,pY))*100)/100;
+  return Math.abs(d)<=0.01?0:d;
+}
+// Прилича ли разликата на объркани левове и евро?
+function looksLikeCurMix(x,pX,y,pY){
+  if(!x||!y)return false;
+  if(crossCur(pX,pY))return Math.abs(x-y)<0.005;
+  const hi=Math.max(Math.abs(x),Math.abs(y)),lo=Math.min(Math.abs(x),Math.abs(y));
+  return Math.abs(hi/EUR_RATE-lo)<=0.011;
+}
+// Сбор по валути според периода на всеки ред
+function sumCur(rows,get){const s={BGN:0,EUR:0};rows.forEach(r=>{s[curOf(r.period)||'EUR']+=get(r);});return s;}
+function sumText(s,f){
+  const p=[];
+  if(Math.abs(s.BGN)>=0.005)p.push(f(s.BGN)+' лв');
+  if(Math.abs(s.EUR)>=0.005||!p.length)p.push(f(s.EUR)+' €');
+  return p.join(' + ');
+}
 function todayPeriod(){const d=new Date();return String(d.getFullYear())+String(d.getMonth()+1).padStart(2,'0');}
 
 // ══════════ ПОМОЩНИК „ВЕРОЯТНИ СЪВПАДЕНИЯ" ══════════
@@ -1759,7 +1942,7 @@ function docSimilar(d1,d2){
   if(a.length>=6&&b.length>=6&&(a.endsWith(b)||b.endsWith(a)))return true; // различна дължина, съвпадаща опашка
   return lev(a,b)<=2;
 }
-function sameAmt(a,b){return a!==null&&b!==null&&a!==undefined&&b!==undefined&&Math.abs(a-b)<0.005;}
+function sameAmt(a,perA,b,perB){return a!==null&&b!==null&&a!==undefined&&b!==undefined&&amtDiff(a,perA,b,perB)===0;}
 function sameDate(d1,d2){const a=normDate(d1),b=normDate(d2);return !!a&&!!b&&a===b;}
 // Сдвоява списък А (от НАП) със списък Б (другия източник). Връща масив от двойки.
 function findProbable(listA,listB,getA,getB){
@@ -1773,11 +1956,11 @@ function findProbable(listA,listB,getA,getB){
       const b=getB(ib);
       if(!b.vin||b.base===null)return;
       if(a.vin!==b.vin)return;                    // ВИН трябва да съвпада
-      if(!sameAmt(a.base,b.base))return;          // основата трябва да съвпада до стотинка
+      if(!sameAmt(a.base,a.per,b.base,b.per))return;          // основата трябва да съвпада до стотинка
       const dS=docSimilar(a.docnum,b.docnum);
       const tS=sameDate(a.date,b.date);
       if(!dS&&!tS)return;                          // нужна е поне още една улика
-      const score=(dS?2:0)+(tS?2:0)+(sameAmt(a.vat,b.vat)?1:0);
+      const score=(dS?2:0)+(tS?2:0)+(sameAmt(a.vat,a.per,b.vat,b.per)?1:0);
       if(score>bestScore){bestScore=score;best=ib;}
     });
     if(best){
@@ -1786,7 +1969,7 @@ function findProbable(listA,listB,getA,getB){
       const why=[];
       if(sameDate(a.date,b.date))why.push('еднаква дата');
       if(docSimilar(a.docnum,b.docnum))why.push('близък №');
-      if(sameAmt(a.vat,b.vat))why.push('еднакво ДДС');
+      if(sameAmt(a.vat,a.per,b.vat,b.per))why.push('еднакво ДДС');
       pairs.push({a:ia,b:best,reason:'еднакъв ВИН + еднаква основа'+(why.length?' + '+why.join(' + '):'')});
     }
   });
@@ -1796,13 +1979,16 @@ function runCompare(){
   clearMsg('msgCompare');
   if(!napData.length)return showMsg('msgCompare','Заредете Файл А от НАП (Таб „Файл А").','err');
   if(!entryData.length)return showMsg('msgCompare','Въведете данни в Файл Б (Таб „Файл Б").','err');
-  const bIdx={};entryData.forEach((r,i)=>{const k=matchKey(r);if(bIdx[k]===undefined)bIdx[k]=i;});
-  compareRows=[];const matched=new Set();
+  const mine=groupByKey(entryData);
+  compareRows=[];const matched=new Set(),used=new Set();   // used = мои редове, вече сдвоени с ред от НАП
   napData.forEach(rA=>{
-    const k=matchKey(rA);const ei=bIdx[k];const rB=ei!==undefined?entryData[ei]:null;matched.add(k);
+    const k=matchKey(rA);matched.add(k);
+    const free=(mine[k]||[]).filter(r=>!used.has(r));
+    const rB=free.find(r=>amtDiff(rA.base,rA.period,nv(r.base),r.period)===0)||free[0]||(mine[k]||[])[0]||null;
+    if(rB)used.add(rB);
     const bA=rA.base,vA=rA.vat,bB=rB?nv(rB.base):null,vB=rB?nv(rB.vat):null;
-    const dB=rB?Math.round((bA-bB)*100)/100:null,dV=rB?Math.round((vA-vB)*100)/100:null;
     const pA=rA.period,pB=rB?rB.period:'';
+    const dB=rB?amtDiff(bA,pA,bB,pB):null,dV=rB?amtDiff(vA,pA,vB,pB):null;
     const shift=rB?periodDiff(pA,pB):null;               // с колко периода моят е след НАП
     let status;
     if(!rB)status='only_a';
@@ -1812,15 +1998,17 @@ function runCompare(){
     compareRows.push({vin:rA.vin,name:rA.name,period:pA,periodA:pA,periodB:pB,pShift:shift,
       docnum:rA.docnum,doctype:rA.doctype,date:rA.date,
       baseA:bA,vatA:vA,baseB:bB,vatB:vB,dBase:dB,dVat:dV,
-      payment:rB?rB.payment:'',paydate:rB?rB.paydate:'',comment:rB?rB.comment:'',_ek:rB?makeKey(rB):k,_eidx:ei!==undefined?ei:null,
+      payment:rB?rB.payment:'',paydate:rB?rB.paydate:'',comment:rB?rB.comment:'',_row:rB,
+      curMix:status==='diff'&&looksLikeCurMix(bA,pA,bB,pB),
       status});
   });
-  entryData.forEach((rB,i)=>{
-    const k=matchKey(rB);if(!matched.has(k))
-      compareRows.push({vin:rB.vin,name:rB.name,period:rB.period,periodA:'',periodB:rB.period,pShift:null,
+  entryData.forEach(rB=>{
+    if(used.has(rB))return;
+    const status=matched.has(matchKey(rB))?'dup':'only_b';   // dup = същата фактура е въведена още веднъж
+    compareRows.push({vin:rB.vin,name:rB.name,period:rB.period,periodA:'',periodB:rB.period,pShift:null,
         docnum:rB.docnum,doctype:rB.doctype,date:rB.date,
         baseA:null,vatA:null,baseB:nv(rB.base),vatB:nv(rB.vat),dBase:null,dVat:null,
-        payment:rB.payment,paydate:rB.paydate,comment:rB.comment,_ek:makeKey(rB),_eidx:i,status:'only_b'});
+        payment:rB.payment,paydate:rB.paydate,comment:rB.comment,_row:rB,status});
   });
   const periods=[...new Set(compareRows.flatMap(r=>[r.periodA,r.periodB]).map(String).filter(p=>p&&p!=='undefined'))].sort();
   const pSel=document.getElementById('filterPeriod');
@@ -1830,6 +2018,7 @@ function runCompare(){
   const only=compareRows.filter(r=>r.status==='only_a'||r.status==='only_b').length;
   const perd=compareRows.filter(r=>r.status==='period').length;
   const prob=compareRows.filter(r=>r._prob&&r.status==='only_a').length;
+  const dups=compareRows.filter(r=>r.status==='dup').length;
   document.getElementById('stA').textContent=napData.length;
   document.getElementById('stB').textContent=entryData.length;
   document.getElementById('stDiff').textContent=diffs;
@@ -1841,16 +2030,17 @@ function runCompare(){
   document.querySelector('#tab-compare .filter-chip').classList.add('active');
   renderCompare();
   let msg;
-  if(diffs+only===0&&perd===0)msg='✓ Двата файла съвпадат напълно!';
+  if(diffs+only+dups===0&&perd===0)msg='✓ Двата файла съвпадат напълно!';
   else{
     const parts=[];
     if(diffs)parts.push(`${diffs} реда с разлики`);
     if(only)parts.push(`${only} само в едното`);
+    if(dups)parts.push(`⧉ ${dups} двойно въведени във Файл Б`);
     if(perd)parts.push(`⏱ ${perd} с различен период (отложен ДК)`);
     msg='⚠ '+parts.join(', ')+'.';
     if(prob)msg+=` &nbsp;·&nbsp; ≈ ${prob} вероятни съвпадения.`;
   }
-  showMsg('msgCompare',msg,(diffs+only===0)?'ok':'err');
+  showMsg('msgCompare',msg,(diffs+only+dups===0)?'ok':'err');
 }
 // Маркира вероятните съвпадения между „Липсва при мен" (НАП) и „Липсва в НАП" (мои)
 function markProbableCompare(){
@@ -1858,7 +2048,7 @@ function markProbableCompare(){
   const onlyA=compareRows.filter(r=>r.status==='only_a');
   const onlyB=compareRows.filter(r=>r.status==='only_b');
   if(!onlyA.length||!onlyB.length)return;
-  const g=r=>({vin:vinNorm(r.vin),docnum:r.docnum,date:r.date,base:r.baseA!==null?r.baseA:r.baseB,vat:r.vatA!==null?r.vatA:r.vatB});
+  const g=r=>({vin:vinNorm(r.vin),docnum:r.docnum,date:r.date,per:r.baseA!==null?r.periodA:r.periodB,base:r.baseA!==null?r.baseA:r.baseB,vat:r.vatA!==null?r.vatA:r.vatB});
   const pairs=findProbable(onlyA,onlyB,g,g);
   pairs.forEach(p=>{
     p.a._prob={side:'a',mate:p.b,reason:p.reason};
@@ -1872,9 +2062,9 @@ function acceptProbable(ri){
   const napRow=r._prob.side==='a'?r:r._prob.mate;   // редът от НАП
   const myRow =r._prob.side==='b'?r:r._prob.mate;   // моят ред
   if(!napRow||!myRow)return;
-  const ed=myRow._eidx!=null?entryData[myRow._eidx]:entryData.find(x=>makeKey(x)===myRow._ek);
+  const ed=entryData.includes(myRow._row)?myRow._row:null;
   if(!ed){showMsg('msgCompare','Не намирам реда във Файл Б — направи „Сравни сега" наново.','err');return;}
-  if(!confirm(`Да коригирам ли № на документа във Файл Б?\n\nДоставчик: ${myRow.name||myRow.vin}\nСега: ${ed.docnum}\nСтава: ${napRow.docnum}   (по НАП)\n\nОсновата (${fmt(napRow.baseA)}) съвпада и в двата източника.`))return;
+  if(!confirm(`Да коригирам ли № на документа във Файл Б?\n\nДоставчик: ${myRow.name||myRow.vin}\nСега: ${ed.docnum}\nСтава: ${napRow.docnum}   (по НАП)\n\nОсновата (${fmtP(napRow.baseA,napRow.periodA)}) съвпада и в двата източника.`))return;
   ed.docnum=napRow.docnum;
   autoSave();renderEntry();runCompare();
   showMsg('msgCompare',`✓ Номерът е коригиран на ${esc(napRow.docnum)}. Сравнението е обновено.`,'ok');
@@ -1901,11 +2091,24 @@ function sortedCompare(rows){
   });
 }
 function inlineUpdate(ri,field,val){
-  compareRows[ri][field]=val;
   const cr=compareRows[ri];
-  const ed=cr._eidx!=null?entryData[cr._eidx]:entryData.find(r=>makeKey(r)===cr._ek);
-  if(ed)ed[field]=val;
-  autoSave();
+  const i=cr._row?entryData.indexOf(cr._row):-1;       // самият ред, не номерът му — номерата се местят при триене
+  if(cr._row&&i<0){
+    showMsg('msgCompare','Този ред вече го няма във Файл Б и промяната не е записана. Натисни „Сравни сега".','err');
+    renderCompare();return;
+  }
+  cr[field]=val;
+  if(i<0){
+    showMsg('msgCompare','Тази фактура я няма във Файл Б. Промяната се вижда само до следващото сравнение — добави фактурата във Файл Б, за да се запази.','info');
+    return;
+  }
+  const ed=entryData[i],oldPay=ed.payment;
+  ed[field]=val;
+  if(field==='payment'){
+    autoPaid(ed,oldPay,ed.date);
+    if(cr.paydate!==ed.paydate){cr.paydate=ed.paydate;renderCompare();}
+  }
+  autoSave();syncRowInputs(i);
 }
 function renderCompare(){
   const q=(document.getElementById('searchBox').value||'').toLowerCase();
@@ -1923,9 +2126,9 @@ function renderCompare(){
   if(!rows.length){body.innerHTML=`<tr><td colspan="17" style="text-align:center;padding:2rem;color:var(--ink3)">Няма резултати</td></tr>`;return;}
   body.innerHTML=rows.map((r,si)=>{
     const ri=r._ri;
-    let cls=r.status==='diff'?'r-diff':r.status==='only_a'?'r-ona':r.status==='only_b'?'r-onb':r.status==='period'?'r-period':'';
+    let cls=r.status==='diff'?'r-diff':r.status==='only_a'?'r-ona':r.status==='only_b'?'r-onb':r.status==='period'?'r-period':r.status==='dup'?'r-prob':'';
     if(r._prob)cls='r-prob';
-    let badge=r.status==='diff'?'<span class="badge bd-diff">⚠ Разлика</span>':r.status==='only_a'?'<span class="badge bd-ona">Липсва при мен</span>':r.status==='only_b'?'<span class="badge bd-onb">Липсва в НАП</span>':r.status==='period'?`<span class="badge bd-period" title="Сумите съвпадат, но е декларирано в различен период (отложен данъчен кредит)">⏱ Различен период${r.pShift!=null?' ('+(r.pShift>0?'+':'')+r.pShift+')':''}</span>`:'<span class="badge bd-match">✓ Съвпада</span>';
+    let badge=r.status==='diff'?'<span class="badge bd-diff">⚠ Разлика</span>'+(r.curMix?' '+CUR_MIX_BADGE:''):r.status==='dup'?'<span class="badge bd-prob" title="Същата фактура (ВИН + №) е въведена повече от веднъж във Файл Б">⧉ Двойно въведена</span>':r.status==='only_a'?'<span class="badge bd-ona">Липсва при мен</span>':r.status==='only_b'?'<span class="badge bd-onb">Липсва в НАП</span>':r.status==='period'?`<span class="badge bd-period" title="Сумите съвпадат, но е декларирано в различен период (отложен данъчен кредит)">⏱ Различен период${r.pShift!=null?' ('+(r.pShift>0?'+':'')+r.pShift+')':''}</span>`:'<span class="badge bd-match">✓ Съвпада</span>';
     if(r._prob){
       const m=r._prob.mate;
       const side=r._prob.side==='a'?'Твоят № е':'В НАП е';
@@ -1935,8 +2138,8 @@ function renderCompare(){
         <button class="btn btn-green" style="padding:2px 7px;font-size:9px" onclick="acceptProbable(${ri})" title="Коригирай № във Файл Б спрямо НАП">✓ Приеми №</button>
       </div>`;
     }
-    const db=r.dBase!==null?(r.dBase===0?`<span style="color:var(--ink3)">0.00</span>`:`<span class="val-diff">${r.dBase>0?'+':''}${fmt(r.dBase)}</span>`):'—';
-    const dv=r.dVat!==null?(r.dVat===0?`<span style="color:var(--ink3)">0.00</span>`:`<span class="val-diff">${r.dVat>0?'+':''}${fmt(r.dVat)}</span>`):'—';
+    const db=r.dBase!==null?(r.dBase===0?`<span style="color:var(--ink3)">0.00</span>`:`<span class="val-diff">${r.dBase>0?'+':''}${fmt(r.dBase)}${dSign(r.periodA,r.periodB)}</span>`):'—';
+    const dv=r.dVat!==null?(r.dVat===0?`<span style="color:var(--ink3)">0.00</span>`:`<span class="val-diff">${r.dVat>0?'+':''}${fmt(r.dVat)}${dSign(r.periodA,r.periodB)}</span>`):'—';
     const pmOpts=PAYMENTS.map(t=>`<option${t===(r.payment||'')?' selected':''}>${t}</option>`).join('');
     const noP=!r.paydate||!r.paydate.trim();
     return`<tr class="${cls}">
@@ -1944,11 +2147,11 @@ function renderCompare(){
       <td class="mono">${esc(r.vin)||'—'}</td><td class="wide">${esc(r.name)||'—'}</td>
       <td class="mono">${(r.periodA&&r.periodB&&String(r.periodA)!==String(r.periodB))?`<span title="НАП период" style="color:var(--blue)">${esc(r.periodA)}</span><span style="color:var(--dup)">→</span><span title="Мой период" style="color:var(--accent2)">${esc(r.periodB)}</span>`:(esc(r.periodA||r.periodB)||'—')}</td><td class="mono">${esc(r.docnum)||'—'}</td>
       <td style="font-size:11px">${esc(r.doctype)||'—'}</td><td class="mono">${esc(r.date)||'—'}</td>
-      <td class="val-a">${r.baseA!==null?fmt(r.baseA):'—'}</td>
-      <td class="val-b">${r.baseB!==null?fmt(r.baseB):'—'}</td>
+      <td class="val-a">${fmtP(r.baseA,r.periodA)}</td>
+      <td class="val-b">${fmtP(r.baseB,r.periodB)}</td>
       <td>${db}</td>
-      <td class="val-a">${r.vatA!==null?fmt(r.vatA):'—'}</td>
-      <td class="val-b">${r.vatB!==null?fmt(r.vatB):'—'}</td>
+      <td class="val-a">${fmtP(r.vatA,r.periodA)}</td>
+      <td class="val-b">${fmtP(r.vatB,r.periodB)}</td>
       <td>${dv}</td>
       <td><select class="inline-sel" onchange="inlineUpdate(${ri},'payment',this.value)">${pmOpts}</select></td>
       <td><input class="inline-edit${noP?' no-pay':''}" value="${esc(r.paydate)}" placeholder="${noP?'⚠ не платено':''}" title="${noP?'Липсва дата на плащане':''}" onchange="inlineUpdate(${ri},'paydate',this.value);this.classList.toggle('no-pay',!this.value.trim())"></td>
@@ -1960,9 +2163,9 @@ function renderCompare(){
 
 // ══════════════════════════ EXPORT ══════════════════════════
 function buildRows(rows){
-  const st={diff:'Разлика',only_a:'Липсва при мен',only_b:'Липсва в НАП',period:'Различен период',match:'Съвпада'};
-  return[['ВИН','Наименование','Период НАП','Мой период','Изместване (периоди)','№ Документ','Тип','Дата','Осн. НАП','Осн. Моя','Δ Основа','ДДС НАП','ДДС Моя','Δ ДДС','Нач. плащане','Дата плащане','Коментар','Статус'],
-    ...rows.map(r=>[r.vin,r.name,r.periodA||'',r.periodB||'',r.pShift??'',r.docnum,r.doctype,r.date,r.baseA??'',r.baseB??'',r.dBase??'',r.vatA??'',r.vatB??'',r.dVat??'',r.payment,r.paydate,r.comment,st[r.status]||r.status])];
+  const st={diff:'Разлика',only_a:'Липсва при мен',only_b:'Липсва в НАП',period:'Различен период',match:'Съвпада',dup:'Двойно въведена'};
+  return[['ВИН','Наименование','Период НАП','Мой период','Изместване (периоди)','№ Документ','Тип','Дата','Осн. НАП','Осн. Моя','Δ Основа','ДДС НАП','ДДС Моя','Δ ДДС','Нач. плащане','Дата плащане','Коментар','Статус','Валута НАП','Валута Моя'],
+    ...rows.map(r=>[r.vin,r.name,r.periodA||'',r.periodB||'',r.pShift??'',r.docnum,r.doctype,r.date,r.baseA??'',r.baseB??'',r.dBase??'',r.vatA??'',r.vatB??'',r.dVat??'',r.payment,r.paydate,r.comment,st[r.status]||r.status,curOf(r.periodA),curOf(r.periodB)])];
 }
 function csvBlob(data){return new Blob(['\uFEFF'+data.map(r=>r.join(';')).join('\n')],{type:'text/csv;charset=utf-8;'});}
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();}
@@ -2097,10 +2300,45 @@ function toggleKey(){
   i.type=i.type==='password'?'text':'password';
   btn.textContent=i.type==='password'?'Покажи':'Скрий';
 }
-function ocrSaveStage(){try{localStorage.setItem(OCR_STAGE_LS,JSON.stringify(ocrRows));}catch(e){}}
+function ocrSaveStage(){lsSave(OCR_STAGE_LS);}
 function ocrSetStatus(type,msg){const s=document.getElementById('ocrStatus');s.className='ocr-status '+type;document.getElementById('ocrStatusMsg').textContent=msg;}
 function ocrClearStatus(){document.getElementById('ocrStatus').className='ocr-status';}
 function ocrFmtSize(b){if(b<1048576)return(b/1024).toFixed(0)+' KB';return(b/1048576).toFixed(1)+' MB';}
+
+// ── Подготовка на файловете: големите снимки се смаляват, PDF минава без промяна ──
+let ocrPrepChain=Promise.resolve();   // една по една, за да не свърши паметта на телефона
+function ocrPrepare(item){
+  item.ready=ocrPrepChain=ocrPrepChain.then(async()=>{
+    try{
+      const blob=await ocrShrink(item.file);
+      item.base64=await blobToB64(blob);
+      item.mediaType=blob.type||item.file.type;
+      item.sentSize=blob.size;
+    }catch(e){item.status='err';item.err='Файлът не може да се отвори. Избери го отново.';}
+    renderOcrQueue();
+  });
+}
+function blobToB64(blob){return new Promise((res,rej)=>{
+  const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(blob);
+});}
+// Връща смалена JPEG снимка или самия файл, ако е достатъчно малък или не може да се обработи
+async function ocrShrink(file){
+  if(!file.type.startsWith('image/'))return file;
+  try{
+    const img=await createImageBitmap(file);          // отчита завъртането от телефона
+    const k=Math.min(1,OCR_MAX_EDGE/Math.max(img.width,img.height));
+    if(k===1&&file.size<=OCR_MAX_BYTES){img.close();return file;}
+    const c=document.createElement('canvas');
+    c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    const g=c.getContext('2d');
+    g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);   // прозрачен фон → бял
+    g.imageSmoothingQuality='high';g.drawImage(img,0,0,c.width,c.height);
+    img.close();
+    const out=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));
+    c.width=c.height=0;                               // освобождава паметта веднага
+    return out||file;
+  }catch(e){return file;}
+}
 
 function ocrFilesPicked(fileList){
   const allowed=['image/png','image/jpeg','image/webp','image/gif','application/pdf'];
@@ -2111,50 +2349,58 @@ function ocrFilesPicked(fileList){
     if(f.size>20971520){rejected++;return;}
     const item={file:f,name:f.name,mediaType:f.type,base64:null,status:'pending'};
     ocrQueue.push(item);
-    const reader=new FileReader();
-    reader.onload=e=>{item.base64=e.target.result.split(',')[1];renderOcrQueue();};
-    reader.readAsDataURL(f);
+    ocrPrepare(item);
   });
   if(rejected)ocrSetStatus('error',`${rejected} файл(а) са пропуснати (формат или >20MB).`);
   else ocrClearStatus();
   renderOcrQueue();
 }
+function ocrRetry(idx){const it=ocrQueue[idx];it.status='pending';it.err='';if(!it.base64)ocrPrepare(it);renderOcrQueue();runOcrQueue();}
 function ocrRemoveQueue(idx){ocrQueue.splice(idx,1);renderOcrQueue();}
 function renderOcrQueue(){
   const c=document.getElementById('ocrQueue');
   c.innerHTML=ocrQueue.map((it,i)=>{
     const ic=it.status==='done'?'✓':it.status==='err'?'✕':it.status==='busy'?'<div class="spinner"></div>':'•';
     const cls=it.status==='done'?'done':it.status==='err'?'err':'';
-    return`<div class="ocr-chip ${cls}"><span class="st">${ic}</span><span class="nm" title="${esc(it.name)}">${esc(it.name)} · ${ocrFmtSize(it.file.size)}</span>${it.status==='pending'?`<button class="ocr-rm" onclick="ocrRemoveQueue(${i})">✕</button>`:''}</div>`;
+    const isErr=it.status==='err';
+    return`<div class="ocr-chip ${cls}"><span class="st">${ic}</span><span class="nm" title="${esc(it.name)}">${esc(it.name)} · ${ocrFmtSize(it.file.size)}${it.sentSize&&it.sentSize<it.file.size?' → '+ocrFmtSize(it.sentSize):''}${isErr?`<span style="display:block;white-space:normal;color:var(--accent);margin-top:2px">${esc(it.err||'Неизвестна грешка')}</span>`:''}</span>${isErr?`<button class="btn btn-ghost" style="padding:3px 9px;font-size:10px" onclick="ocrRetry(${i})">Опитай пак</button>`:''}${it.status==='pending'||isErr?`<button class="ocr-rm" title="Махни" onclick="ocrRemoveQueue(${i})">✕</button>`:''}</div>`;
   }).join('');
   const ready=ocrQueue.some(it=>it.status==='pending'&&it.base64);
-  document.getElementById('btnOcr').disabled=!ready;
+  document.getElementById('btnOcr').disabled=!ready||ocrRunning;
 }
 
+let ocrRunning=false; // да не тръгне втора обработка върху същите снимки
 async function runOcrQueue(){
+  if(ocrRunning)return;
   const key=apiKeyInput().value.trim();
   if(!key||!key.startsWith('sk-ant')){ocrSetStatus('error','Въведи валиден Anthropic API ключ.');return;}
-  const pending=ocrQueue.filter(it=>it.status==='pending'&&it.base64);
+  const pending=ocrQueue.filter(it=>it.status==='pending');
   if(!pending.length){ocrSetStatus('error','Няма файлове за обработка.');return;}
-  document.getElementById('btnOcr').disabled=true;
+  ocrRunning=true;
   let ok=0,fail=0;
   for(let n=0;n<pending.length;n++){
     const it=pending[n];
+    if(!it.base64){ocrSetStatus('loading',`Подготвям ${n+1}/${pending.length}: ${it.name}`);await it.ready;}
+    if(it.status==='err'){fail++;continue;}           // файлът не е могъл да се отвори
     it.status='busy';renderOcrQueue();
     ocrSetStatus('loading',`Анализирам ${n+1}/${pending.length}: ${it.name}`);
     try{
       const inv=await ocrExtract(key,it);
       inv._file=it.name;
+      ocrSetType(inv,ocrDocType(inv.document_type));
       ocrRows.push(inv);
       ocrSaveStage();renderOcr();
       it.status='done';ok++;
     }catch(e){it.status='err';it.err=e.message;fail++;}
     renderOcrQueue();
   }
-  if(fail)ocrSetStatus('error',`Готово: ${ok} успешни, ${fail} с грешка.`);
-  else ocrSetStatus('success',`✓ Извлечени ${ok} фактури. Прегледай ги и натисни „Добави към Файл Б".`);
-  // clear done items from queue after a moment
-  setTimeout(()=>{ocrQueue=ocrQueue.filter(it=>it.status==='err');renderOcrQueue();},1500);
+  ocrRunning=false;renderOcrQueue();
+  const waiting=ocrQueue.filter(it=>it.status==='pending').length;   // добавени, докато е текла обработката
+  const more=waiting?` Чакат още ${waiting} — натисни „Извлечи данните".`:'';
+  if(fail)ocrSetStatus('error',`Готово: ${ok} успешни, ${fail} с грешка — причината е в списъка.`+more);
+  else ocrSetStatus('success',`✓ Извлечени ${ok} фактури. Прегледай ги и натисни „Добави към Файл Б".`+more);
+  // маха от списъка само готовите; чакащите и тези с грешка остават
+  setTimeout(()=>{ocrQueue=ocrQueue.filter(it=>it.status!=='done');renderOcrQueue();},1500);
 }
 
 async function ocrExtract(apiKey,it){
@@ -2162,6 +2408,7 @@ async function ocrExtract(apiKey,it){
 
 JSON structure:
 {
+  "document_type": "invoice, credit_note, debit_note, protocol or customs_declaration",
   "date": "DD.MM.YYYY or empty string",
   "invoice_number": "invoice number as string",
   "issuer": "name of the company that issued the invoice (доставчик/издател)",
@@ -2177,6 +2424,8 @@ JSON structure:
 Rules:
 - Extract numbers as plain numbers (not strings), use dot as decimal separator
 - If a value is not found, use null
+- If amounts are printed in both BGN and EUR, return the EUR amounts for invoices dated 2026 or later and the BGN amounts for earlier invoices, and set "currency" to match
+- document_type: "Кредитно известие" is credit_note, "Дебитно известие" is debit_note, "Протокол" is protocol, "Митническа декларация" is customs_declaration, anything else is invoice. For a credit_note, invoice_number is the number of the credit note itself, not of the invoice it refers to
 - Return ONLY the JSON, nothing else`;
 
   const contentArray=it.mediaType==='application/pdf'
@@ -2191,27 +2440,62 @@ Rules:
       'anthropic-version':'2023-06-01',
       'anthropic-dangerous-direct-browser-access':'true'
     },
-    body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:1024,messages:[{role:'user',content:contentArray}]})
-  });
+    // Моделът обмисля преди отговора и това влиза в max_tokens, затова лимитът е със запас; effort low = по-кратко обмисляне
+    body:JSON.stringify({model:OCR_MODEL,max_tokens:8192,output_config:{effort:'low'},messages:[{role:'user',content:contentArray}]})
+  }).catch(()=>{throw new Error('Няма връзка с интернет или услугата не отговаря.');});
   if(!resp.ok){
     const err=await resp.json().catch(()=>({}));
-    if(resp.status===401)throw new Error('Невалиден API ключ.');
-    if(resp.status===429)throw new Error('Лимит достигнат.');
-    throw new Error(err.error?.message||'Грешка '+resp.status);
+    throw new Error(ocrErrText(resp.status,err.error?.message));
   }
   const data=await resp.json();
-  let raw=(data.content||[]).map(b=>b.text||'').join('').trim();
-  raw=raw.replace(/```json|```/g,'').trim();
-  return JSON.parse(raw);
+  if(data.stop_reason==='refusal')throw new Error('Услугата отказа да разчете този документ. Въведи го ръчно.');
+  if(data.stop_reason==='max_tokens')throw new Error('Отговорът беше прекъснат. Натисни „Опитай пак".');
+  let raw=(data.content||[]).filter(b=>b.type==='text').map(b=>b.text||'').join('');
+  raw=raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1);   // само JSON частта
+  let inv=null;
+  try{inv=JSON.parse(raw);}catch(e){}
+  if(!inv||typeof inv!=='object')throw new Error('Не успях да разчета документа. Пробвай с по-ясна снимка.');
+  return inv;
+}
+// Грешката от услугата → разбираемо съобщение
+function ocrErrText(status,msg){
+  msg=String(msg||'');
+  if(status===401)return'Невалиден API ключ.';
+  if(/credit balance/i.test(msg))return'Кредитът в Anthropic е свършил. Зареди сметката и опитай пак.';
+  if(status===429)return'Лимитът е достигнат. Изчакай малко и опитай пак.';
+  if(status===404)return'Моделът за разчитане вече не е достъпен. Програмата трябва да се обнови.';
+  if(status===413||/exceeds.*(MB|bytes)|too large/i.test(msg))return'Файлът е твърде голям (снимка до около 7 MB). Пробвай с по-малка.';
+  if(status>=500)return'Услугата е претоварена. Опитай пак след малко.';
+  return msg||'Грешка '+status;
+}
+
+// ── Вид на документа от снимката ──
+const DT_CREDIT='03 - Кредитно известие';
+function ocrDocType(t){
+  return {credit_note:DT_CREDIT,debit_note:'02 - Дебитно известие',protocol:'09 - Протокол',customs_declaration:'07 - Митническа декларация'}[String(t||'').trim().toLowerCase()]||'01 - Фактура';
+}
+// Кредитните известия се водят с минус, както в дневника за покупките
+function ocrSetType(inv,type){
+  const was=inv.doctype===DT_CREDIT,is=type===DT_CREDIT;
+  inv.doctype=type;
+  if(was||is)['base_amount','vat_amount','total_amount'].forEach(k=>{
+    const n=parseNum(inv[k]);if(n!==null)inv[k]=(is?-Math.abs(n):Math.abs(n))||0;
+  });
 }
 
 function ocrUpdate(idx,field,val){
+  if(field==='doctype'){ocrSetType(ocrRows[idx],val);ocrSaveStage();renderOcr();return;}
   if(field==='base_amount'||field==='vat_amount'||field==='total_amount'){
     ocrRows[idx][field]=val===''?null:val;
   }else ocrRows[idx][field]=val;
   ocrSaveStage();
 }
-function ocrRemove(idx){ocrRows.splice(idx,1);ocrSaveStage();renderOcr();}
+function ocrRemove(idx){
+  const [inv]=ocrRows.splice(idx,1);ocrSaveStage();renderOcr();
+  offerUndo(`Изтрита извлечена фактура: № ${inv.invoice_number||'—'} · ${inv.issuer||'без име'}`,()=>{
+    ocrRows.splice(Math.min(idx,ocrRows.length),0,inv);ocrSaveStage();renderOcr();
+  });
+}
 function ocrClear(){if(!ocrRows.length)return;if(!confirm('Изчистване на извлечените фактури?'))return;ocrRows=[];ocrSaveStage();renderOcr();}
 
 function dateToPeriod(d){
@@ -2222,19 +2506,28 @@ function dateToPeriod(d){
   if(m2)return m2[1]+String(m2[2]).padStart(2,'0');
   return curPeriod();
 }
+// „лв.", „BGN", „€", „EUR" → BGN / EUR
+function ocrCur(c){
+  c=String(c||'').trim().toUpperCase();
+  if(/BGN|ЛВ/.test(c))return 'BGN';
+  if(/EUR|€|ЕВРО/.test(c))return 'EUR';
+  return c;
+}
 function ocrToEntry(inv){
+  inv={...inv};ocrSetType(inv,inv.doctype||'01 - Фактура');   // пази минуса и след ръчна поправка на сумата
+  const period=dateToPeriod(inv.date),cur=ocrCur(inv.currency);
   return {
     vin:(inv.vat_number||inv.eik||'').toString().trim(),
     name:inv.issuer||'',
-    period:dateToPeriod(inv.date),
+    period,
     docnum:(inv.invoice_number||'').toString().trim(),
-    doctype:'01 - Фактура',
+    doctype:inv.doctype,
     date:inv.date||'',
     base:inv.base_amount!=null?inv.base_amount:'',
     vat:inv.vat_amount!=null?inv.vat_amount:'',
     payment:'Банка',
     paydate:'',
-    comment:(inv.currency&&inv.currency!=='BGN'?('Валута: '+inv.currency):'')
+    comment:cur&&cur!==curOf(period)?'Валута: '+cur:''   // само ако се различава от валутата на периода
   };
 }
 function ocrAddOne(idx){
@@ -2245,7 +2538,7 @@ function ocrAddOne(idx){
 function ocrAddAll(){
   if(!ocrRows.length){ocrSetStatus('error','Няма извлечени фактури.');return;}
   const n=ocrRows.length;
-  ocrRows.forEach(inv=>addRow(ocrToEntry(inv)));
+  addRows(ocrRows.map(ocrToEntry));
   ocrRows=[];ocrSaveStage();renderOcr();
   ocrSetStatus('success',`✓ ${n} фактури добавени към Файл Б.`);
   // jump to entry tab
@@ -2259,19 +2552,20 @@ function renderOcr(){
   else badge.style.display='none';
   const body=document.getElementById('ocrBody');
   if(!ocrRows.length){
-    body.innerHTML=`<tr><td colspan="10"><div class="ocr-empty"><span class="ic">📷</span>Качи или снимай фактура, за да започнеш.<br>Извлечените редове се добавят към <strong>Файл Б</strong>.</div></td></tr>`;
+    body.innerHTML=`<tr><td colspan="11"><div class="ocr-empty"><span class="ic">📷</span>Качи или снимай фактура, за да започнеш.<br>Извлечените редове се добавят към <strong>Файл Б</strong>.</div></td></tr>`;
     return;
   }
   body.innerHTML=ocrRows.map((inv,i)=>`<tr>
     <td style="color:var(--ink3);font-size:10px">${i+1}</td>
     <td><input class="me-input" style="width:90px" value="${esc(inv.date)}" onchange="ocrUpdate(${i},'date',this.value)"></td>
     <td><input class="me-input" style="width:110px" value="${esc(inv.invoice_number)}" onchange="ocrUpdate(${i},'invoice_number',this.value)"></td>
+    <td><select class="me-select" style="width:130px" onchange="ocrUpdate(${i},'doctype',this.value)">${DOCTYPES.map(t=>`<option${t===(inv.doctype||DOCTYPES[0])?' selected':''}>${esc(t)}</option>`).join('')}</select></td>
     <td><input class="me-input" style="width:150px" value="${esc(inv.issuer)}" onchange="ocrUpdate(${i},'issuer',this.value)"></td>
     <td><input class="me-input" style="width:120px" value="${esc(inv.vat_number||inv.eik||'')}" onchange="ocrUpdate(${i},'vat_number',this.value)"></td>
     <td><input class="me-input num" style="width:90px" value="${inv.base_amount!=null?inv.base_amount:''}" onchange="ocrUpdate(${i},'base_amount',this.value)"></td>
     <td><input class="me-input num" style="width:80px" value="${inv.vat_amount!=null?inv.vat_amount:''}" onchange="ocrUpdate(${i},'vat_amount',this.value)"></td>
     <td class="mono" style="color:var(--accent)">${inv.total_amount!=null?fmt(inv.total_amount):'—'}</td>
-    <td class="mono">${esc(inv.currency||'BGN')}</td>
+    <td class="mono">${esc(ocrCur(inv.currency)||curOf(dateToPeriod(inv.date)))}</td>
     <td style="white-space:nowrap">
       <button class="btn btn-green" style="padding:4px 8px" title="Добави в Файл Б" onclick="ocrAddOne(${i})">➕</button>
       <button class="me-del" onclick="ocrRemove(${i})" title="Изтрий">✕</button>
