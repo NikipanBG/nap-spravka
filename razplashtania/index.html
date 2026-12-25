@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Разплащания · фактури и банка</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6b4a'/%3E%3Cpath d='M8 17l5 5L24 10' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f0ede6;--surface:#fff;--soft:#f7f4ef;--line:#d8d3c8;--line2:#e8e4dc;
+  --ink:#1a1814;--ink2:#5a5549;--ink3:#7d776c;
+  --brand:#1f6b4a;--brand-d:#17543a;--brand-l:#e9f4ee;
+  --in:#257de0;--out:#f47230;
+  --bad:#b3261e;--bad-l:#fdf0ee;--warn:#8a5a00;--warn-l:#fdf5e2;--ok:#1c6b2c;--ok-l:#eef7ef;
+  --r:8px;--font:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scrollbar-gutter:stable}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--font);font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+.side{background:var(--ink);color:#cfc9bd;padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+.brand{font-size:19px;font-weight:700;color:#f7f4ef;letter-spacing:-.4px;padding:0 10px}
+.brand small{display:block;font-size:12px;font-weight:400;letter-spacing:0;color:#a59e91;margin:2px 0 16px}
+.nav{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:8px 10px;color:inherit;font-weight:500}
+.nav:hover{background:#2a2721;color:#fff}
+.nav.on{background:var(--brand);color:#fff}
+.nav b{margin-left:auto;font-size:12px;font-weight:600;background:#3a362f;color:#f0ede6;border-radius:10px;padding:0 7px;line-height:19px}
+.nav.on b{background:var(--brand-d)}
+.arh i{margin-left:auto;width:8px;height:8px;border-radius:50%;background:#f2b84b}a.nav{text-decoration:none}
+.nav-sep{height:1px;background:#35312a;margin:8px 10px}
+.saved{margin-top:auto;padding:12px 10px 0;font-size:12px;color:#a59e91}
+main{padding:22px 26px 80px;min-width:0;max-width:1500px}
+.head{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.head h1{font-size:23px;font-weight:700;letter-spacing:-.5px;line-height:1.2}
+.head p{color:var(--ink2);flex:0 0 100%;max-width:100%;margin-top:-6px}
+.head .r{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:7px 13px;font-weight:500;line-height:1.3;white-space:nowrap}
+a.btn{color:inherit;text-decoration:none;display:inline-block}
+.btn:hover{border-color:var(--ink2)}
+.btn.p{background:var(--brand);border-color:var(--brand);color:#fff}.btn.p:hover{background:var(--brand-d)}
+.btn.d{color:var(--bad)}.btn.d:hover{border-color:var(--bad)}
+.btn.s{padding:4px 9px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.lnk{background:none;border:0;padding:0;color:var(--brand-d);text-decoration:underline;text-underline-offset:2px;text-align:left;font-weight:500}
+.card{background:var(--surface);border:1px solid var(--line2);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;min-width:0}
+.card h2{font-size:16px;font-weight:600;margin-bottom:4px}
+.card h2+p,.sub{color:var(--ink2);font-size:13px;max-width:80ch}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.g2>.card{margin:0}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.g2{margin-bottom:16px}
+.tile{background:var(--surface);border:1px solid var(--line2);border-radius:var(--r);padding:14px 16px;text-align:left;display:block;width:100%}
+button.tile:hover{border-color:var(--ink2)}
+.tile .l{color:var(--ink2);font-size:13px;display:flex;align-items:center;gap:7px}
+.tile .l i{width:10px;height:10px;border-radius:3px;flex:none}
+.tile .v{font-size:25px;font-weight:700;letter-spacing:-.6px;line-height:1.25;margin-top:2px;white-space:nowrap}
+.tile .n{color:var(--ink2);font-size:13px}
+.todo{display:grid;gap:0;margin-top:8px}
+.todo>div{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line2)}
+.todo .ic{font-weight:700;text-align:center}.todo .ic.w{color:var(--warn)}.todo .ic.b{color:var(--bad)}.todo .ic.i{color:var(--in)}
+.todo b{font-weight:600}.todo span{color:var(--ink2);font-size:13px}
+.bars{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px 12px;align-items:center;margin-top:12px}
+.bars .t{height:16px;position:relative}.bars .t i{display:block;height:16px;border-radius:0 4px 4px 0;min-width:2px}
+.bars .n{text-align:right;white-space:nowrap}.bars .k{color:var(--ink2);font-size:13px;white-space:nowrap}
+.legend{display:flex;gap:16px;color:var(--ink2);font-size:13px;margin:8px 0 4px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:5px 12px;font-weight:500;font-size:13px}
+.chip:hover{border-color:var(--ink2)}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip b{font-weight:600;margin-left:5px;opacity:.75}
+input[type=text],input[type=search],input[type=date],input[type=number],input[type=password],input[type=month],select,textarea{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:7px 10px;min-width:0}
+input:hover,select:hover{border-color:var(--ink3)}
+input[type=search]{width:250px}
+.wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line2);border-radius:var(--r)}
+table{border-collapse:collapse;width:100%}
+th{position:sticky;top:0;background:var(--soft);text-align:left;font-weight:600;font-size:13px;color:var(--ink2);padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th button{background:none;border:0;padding:0;font:inherit;color:inherit}th button:hover{color:var(--ink)}
+td{padding:8px 10px;border-bottom:1px solid var(--line2);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:#fbf9f5}
+.num{text-align:right;white-space:nowrap}
+td.nw{white-space:nowrap}
+tr.sum td{background:var(--soft);font-weight:600}tr.grp td{background:var(--soft);font-weight:600;border-top:1px solid var(--line)}
+tfoot td{background:var(--soft);font-weight:700;border-top:1px solid var(--line)}
+td .sub{display:block;overflow-wrap:anywhere}
+.tag{display:inline-flex;align-items:center;gap:4px;border-radius:5px;padding:1px 7px;font-size:12.5px;font-weight:500;white-space:nowrap;background:var(--soft);color:var(--ink2);border:1px solid var(--line2)}
+.tag.ok{background:var(--ok-l);color:var(--ok);border-color:#cfe6d2}.tag.w{background:var(--warn-l);color:var(--warn);border-color:#efdfb4}.tag.b{background:var(--bad-l);color:var(--bad);border-color:#f3cfca}
+.pos{color:var(--ok)}.neg{color:var(--ink)}.red{color:var(--bad);font-weight:600}.mut{color:var(--ink2)}
+.acts{display:flex;gap:5px}.acts .btn{white-space:nowrap}.todo .acts{color:var(--ink)}
+#al td:nth-child(3){min-width:150px}
+.wy{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--ink2)}.wy span{white-space:nowrap}.wy+.wy{margin-top:4px}.wy select{color:var(--ink);padding:4px 6px}
+.dr{display:inline-flex;align-items:center;gap:8px}
+.more{padding:12px;text-align:center}
+.empty{padding:34px 20px;text-align:center;color:var(--ink2)}
+.drop{border:2px dashed var(--line);border-radius:12px;background:var(--surface);padding:30px 20px;text-align:center;position:relative;margin-bottom:16px}
+.drop:hover,.drop.on,.drop:focus-within{border-color:var(--brand);background:var(--brand-l)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.drop b{font-size:17px;font-weight:600;display:block;margin-bottom:4px}.drop span{color:var(--ink2)}
+.bulk{position:sticky;bottom:14px;z-index:5;background:var(--ink);color:#f7f4ef;border-radius:10px;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.bulk .btn{background:#35312a;border-color:#4a453b;color:#fff}.bulk .btn:hover{border-color:#a59e91}
+dialog{border:0;border-radius:12px;padding:0;width:min(880px,calc(100vw - 32px));max-height:calc(100vh - 40px);box-shadow:0 20px 60px rgba(0,0,0,.35);color:var(--ink)}
+dialog.sm{width:min(560px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(26,24,20,.5)}
+.dlg{padding:20px 22px;display:grid;gap:14px}
+.dlg>*{min-width:0}
+.dlg h2{font-size:18px;font-weight:600;padding-right:34px}
+.x{position:absolute;right:12px;top:12px;border:0;background:none;font-size:22px;line-height:1;padding:6px 10px;border-radius:6px}.x:hover{background:var(--soft)}
+.foot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;align-items:center}
+.form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.form label,.fl{display:grid;gap:4px;font-size:13px;color:var(--ink2);align-content:start}.form .w2{grid-column:span 2}.form .w3{grid-column:1/-1}
+.form input,.form select{width:100%;font-size:14px;color:var(--ink)}
+.ck{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--ink)}.ck input{margin:3px 0 0;accent-color:var(--brand)}
+.box{background:var(--soft);border:1px solid var(--line2);border-radius:var(--r);padding:12px 14px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}.kv dt{color:var(--ink2)}.kv dd{margin:0;overflow-wrap:anywhere}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:11px 16px;display:flex;gap:14px;align-items:center;z-index:50;max-width:calc(100vw - 32px);box-shadow:0 8px 28px rgba(0,0,0,.35)}
+.toast button{background:none;border:0;color:#8fd6b1;font-weight:600;text-decoration:underline;white-space:nowrap}
+.msg{border-radius:var(--r);padding:11px 14px;margin-bottom:12px;border:1px solid}
+.msg.ok{background:var(--ok-l);border-color:#cfe6d2}.msg.w{background:var(--warn-l);border-color:#efdfb4}.msg.b{background:var(--bad-l);border-color:#f3cfca}
+.reps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:8px 0 20px}
+.rep{background:var(--surface);border:1px solid var(--line2);border-radius:var(--r);padding:12px 14px;text-align:left}
+.rep:hover{border-color:var(--brand)}.rep b{display:block;font-weight:600}.rep span{color:var(--ink2);font-size:13px}
+.tip{position:fixed;z-index:60;background:var(--ink);color:#fff;border-radius:6px;padding:6px 10px;font-size:13px;pointer-events:none;white-space:pre-line}
+.cov td,.cov th{text-align:center;padding:7px 6px}.cov td:first-child,.cov th:first-child{text-align:left;white-space:nowrap}.cov .no{background:var(--warn-l);color:var(--warn)}
+svg text{font:12px var(--font);fill:var(--ink2)}
+.busy{cursor:progress}
+@media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.reps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:820px){
+  .app{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:8px;align-items:center}
+  .brand small,.nav-sep,.saved{display:none}.nav{width:auto;white-space:nowrap}main{padding:16px 14px 80px}
+  .g2,.reps{grid-template-columns:minmax(0,1fr)}.form{grid-template-columns:repeat(2,minmax(0,1fr))}input[type=search]{width:100%}.tile .v{font-size:20px}
+}
+@media (max-width:480px){.side{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.todo>div{grid-template-columns:22px minmax(0,1fr)}.todo>div>:nth-child(3){grid-column:2;justify-self:start}
+  .g4{grid-template-columns:minmax(0,1fr)}.form{grid-template-columns:minmax(0,1fr)}.form .w2{grid-column:auto}}
+@media print{
+  @page{size:A4 landscape;margin:12mm}
+  body{background:#fff;font-size:11px}.app{display:block}.side,.tools,.head .r,.toast,.bulk,.noprint{display:none!important}main{padding:0;max-width:none}
+  .wrap,.card{border:0;overflow:visible;padding:0}th{position:static}td,th{padding:4px 6px}tr{break-inside:avoid}thead{display:table-header-group}
+}
+</style>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+<div class="app"><nav class="side" id="side" aria-label="Меню"></nav><main id="main"></main></div>
+<script id="engine">
+// ═══════════════════════════════════════════════════════════════════
+//  ДВИГАТЕЛ: разчитане на файлове, партньори, засичане. Не пипа екрана.
+//  Всички суми са цели евроцентове. Знакът показва посоката на парите:
+//  плюс = пари към нас (издадена фактура, получено КИ), минус = пари от нас.
+// ═══════════════════════════════════════════════════════════════════
+const E=(()=>{
+const EUR=1.95583, EURO_FROM='2026-01-01';
+const pad=n=>String(n).padStart(2,'0');
+
+// ── Числа и дати ──
+function num(v){
+  if(typeof v==='number')return isFinite(v)?v:null;
+  let s=String(v??'').replace(/[\s\u00a0'€]|лв\.?|EUR|BGN/gi,'');
+  if(!s)return null;
+  let neg=/^\(.*\)$/.test(s)||/-$/.test(s);s=s.replace(/[()]/g,'').replace(/-$/,'');
+  const c=s.lastIndexOf(','),d=s.lastIndexOf('.');
+  if(c>=0&&d>=0)s=c>d?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
+  else if(c>=0)s=s.split(',').length>2?s.replace(/,/g,''):s.replace(',','.');
+  else if(s.split('.').length>2)s=s.replace(/\./g,'');
+  if(!/^[+-]?\d*\.?\d+$/.test(s))return null;
+  return neg?-Math.abs(+s):+s;
+}
+const cents=v=>{const n=num(v);return n===null?null:Math.round((n+Number.EPSILON*Math.sign(n))*100);};
+function iso(v){
+  if(v===null||v===undefined||v==='')return '';
+  if(v instanceof Date)return isNaN(v)?'':v.getFullYear()+'-'+pad(v.getMonth()+1)+'-'+pad(v.getDate());
+  if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Date.UTC(1899,11,30)+Math.floor(v)*864e5);return d.toISOString().slice(0,10);}
+  const s=String(v).trim();let m;
+  if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
+  if(m=s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4}|\d{2})(?!\d)/)){const y=m[3].length===2?'20'+m[3]:m[3];if(+m[2]<1||+m[2]>12||+m[1]<1||+m[1]>31)return '';return y+'-'+pad(m[2])+'-'+pad(m[1]);}
+  if(m=s.match(/^(20\d\d)(\d\d)(\d\d)$/))return m[1]+'-'+m[2]+'-'+m[3];
+  return '';
+}
+const dayN=d=>d?Math.round(Date.parse(d+'T00:00:00Z')/864e5):0;
+const dayAdd=(d,n)=>d?new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10):'';
+const toEur=(c,cur,date)=>{cur=String(cur||'').toUpperCase();const bgn=/BGN|ЛВ/.test(cur)||(!cur&&date&&date<EURO_FROM);return bgn?Math.round(c/EUR):c;};
+
+// ── Имена: кирилица и латиница се свеждат до един вид ──
+const TR={А:'A',Б:'B',В:'V',Г:'G',Д:'D',Е:'E',Ё:'E',Ж:'ZH',З:'Z',И:'I',Й:'I',К:'K',Л:'L',М:'M',Н:'N',О:'O',П:'P',Р:'R',С:'S',Т:'T',У:'U',Ф:'F',Х:'H',Ц:'TS',Ч:'CH',Ш:'SH',Щ:'SHT',Ъ:'A',Ь:'I',Ю:'IU',Я:'IA',Ы:'I',Э:'E'};
+const LEGAL=new Set('EOOD OOD AD EAD ET LTD LIMITED GMBH OE EE O E SA SRL S R L BV B V LLC DOO D DOOEL CO INC SAS SARL KD KO KDA SP Z ZAD ZK ZP END AND KAI K I'.split(' ').flatMap(x=>[x,x.replace(/([A-Z])\1+/g,'$1')]));
+function fold(s){
+  s=String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u0305\u0307-\u036f]/g,'').normalize('NFC');
+  let o='';for(const ch of s)o+=TR[ch]!==undefined?TR[ch]:ch;
+  return o.replace(/PH/g,'F').replace(/C(?!H)/g,'K').replace(/Q/g,'K').replace(/X/g,'KS').replace(/W/g,'V').replace(/[YJ]/g,'I').replace(/[^A-Z0-9]+/g,' ').replace(/([A-Z])\1+/g,'$1').trim();
+}
+function toks(name){const t=fold(name).split(' ').filter(Boolean);const k=t.filter(x=>!LEGAL.has(x));return k.length?k:t;}
+const nameKey=name=>toks(name).join('');
+function grams(k){const g=new Map();k='^'+k+'$';for(let i=0;i<k.length-1;i++){const x=k.substr(i,2);g.set(x,(g.get(x)||0)+1);}return g;}
+function sim(a,b){if(!a||!b)return 0;if(a===b)return 1;const x=grams(a),y=grams(b);let n=0,s=0;x.forEach((v,k)=>{s+=v;n+=Math.min(v,y.get(k)||0);});y.forEach(v=>s+=v);return 2*n/s;}
+const vinKey=v=>{const s=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^BG(?=\d)/,'');return /\d{5,}/.test(s)&&!/^9{9,}$/.test(s)?s:'';};
+const isIban=s=>/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s||'');
+const ibanOf=s=>{const m=String(s||'').replace(/\s/g,'').toUpperCase().match(/[A-Z]{2}\d{2}[A-Z0-9]{10,30}/);return m&&isIban(m[0])?m[0]:'';};
+
+// ── Номера на фактури ──
+const digits=s=>String(s||'').replace(/\D/g,'').replace(/^0+/,'');
+const compact=s=>fold(s).replace(/ /g,'');
+function split0(d){const m=d.match(/^(\d{1,3}?)0{2,}(\d+)$/);return m&&m[2][0]!=='0'?[m[1],m[2]]:null;}
+function lev1(a,b){ // 1 = изпусната или излишна цифра, 2 = сменена или разместена
+  if(a===b)return 1;const la=a.length,lb=b.length;if(Math.abs(la-lb)>1)return 0;
+  let i=0;while(i<la&&i<lb&&a[i]===b[i])i++;
+  if(la===lb)return a.slice(i+1)===b.slice(i+1)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))?2:0;
+  return (la>lb?a.slice(i+1)===b.slice(i):a.slice(i)===b.slice(i+1))?1:0;
+}
+// колко прилича цитираният номер t на номера на документа d (и двата без водещи нули)
+function numScore(t,d,near){
+  if(!t||!d)return 0;
+  if(t===d)return 1;
+  const a=split0(t),b=split0(d);
+  if(a&&b&&a[1]===b[1])return a[0]===b[0]?.97:(b[1].length>=3?.8:0);
+  if(d.endsWith(t)){if(t.length>=4)return .9;if(t.length===3)return .6;}
+  if(t.endsWith(d)&&d.length>=4)return .8;
+  if(near&&t.length>=5&&d.length>=5){const l=lev1(t,d);if(l)return l===1?.52:.5;}
+  return 0;
+}
+// От основанието: цитирани номера и дати
+function parseReason(r){
+  let s=' '+String(r||'').toUpperCase().replace(/\s+/g,' ')+' ';
+  s=s.replace(/\bIS[IW]\d{8,}\b/g,' ').replace(/NTYPE.*$/,' ').replace(/RCID\d+/g,' ').replace(/ЕИК:? ?\d+/g,' ');
+  const dates=[];
+  s=s.replace(/(^|[^\d])(0?[1-9]|[12]\d|3[01])([.,\/\- ])(0?[1-9]|1[0-2])\3(20\d\d|2\d)(?!\d)/g,(m,p,d,x,mo,y)=>{dates.push((y.length===2?'20'+y:y)+'-'+pad(mo)+'-'+pad(d));return p+' ; ';});
+  s=s.replace(/(^|\D)([0-3]\d)([01]\d)(20\d\d)(?!\d)/g,(m,p,d,mo,y)=>{if(+d<1||+d>31||+mo<1||+mo>12)return m;dates.push(y+'-'+mo+'-'+d);return p+' ; ';});
+  const nums=[];const re=/\d+/g;let m;
+  while(m=re.exec(s)){const t=m[0].replace(/^0+/,'');if(!t)continue;const before=s.slice(Math.max(0,m.index-3),m.index);const pre=before.match(/(\d{1,2})[-\/. ]$/);nums.push({t,raw:m[0],pre:pre?pre[1].replace(/^0+/,''):''});}
+  const strong=nums.filter(n=>n.t.length>=4&&!/^20[12]\d$/.test(n.t));
+  const list=nums.filter(n=>strong.includes(n)||(n.t.length===3&&strong.length));
+  return {nums:list,all:nums,dates,partial:/ЧАСТ|ДОПЛ|PART|АВАНС|ADVANCE|ВНОСКА|\b\d ?\/ ?[2-9]\b/.test(s),comp:compact(s)};
+}
+
+// ── Видове движения без фактура ──
+const CATS={
+  own:'Между собствени сметки',tax:'Данъци и осигуровки (НАП)',customs:'Мита и ДДС при внос',salary:'Заплати',fee:'Банкови такси',
+  cod:'Наложени платежи от куриер',insurance:'Застраховки',owner:'Собственик и заеми',atm:'Банкомат и каса',credit:'Кредити и лихви',
+  back:'Грешни и върнати преводи',nodoc:'Без фактура (друго)'
+};
+function category(m,ctx){
+  const k=nameKey(m.name),rs=String(m.reason||'').toUpperCase(),txt=(m.name+' '+m.reason).toUpperCase(),f=fold(txt);
+  for(const r of ctx.rules||[]){
+    if(r.sign&&r.sign!==Math.sign(m.amt))continue;
+    if(r.iban&&r.iban===m.iban)return r.cat;
+    if(r.key&&r.key===k&&(!r.text||txt.includes(r.text)))return r.cat;
+    if(!r.key&&!r.iban&&r.text&&txt.includes(r.text))return r.cat;
+  }
+  if(ctx.ownKeys.has(k)||ctx.ownIbans.has(m.iban)||/МЕЖДУ СОБСТВЕНИ|ОВЕРДРАФТ ЗАЩИТА/.test(rs))return 'own';
+  if(/ГРЕШЕН ПРЕВОД|ГРЕШНО ПР|ДУБЛИРАН|ВЪЗСТ|НАДВНЕСЕН/.test(rs))return 'back';
+  if(/НАЛОЖЕН[ИО]? ПЛАТЕЖ|НАЛОЖЕНИ ПЛАТЕЖИ|CASH ON DELIVERY|COD TRANSFER/.test(txt))return m.amt>0?'cod':'';
+  if(/\bTD NAP\b|\bNAP\b/.test(f)||/(^|[^А-Я])(НАП|ТД НАП|(НАЦИОНАЛНА )?АГЕНЦИЯ (ЗА|ПО) ПРИХОДИТЕ)([^А-Я]|$)|OBSHTINSKI PRIHODI|ОБЩИНСКИ ПРИХОДИ/.test(txt))return 'tax';
+  if(/МИТНИЦ|(^|[^А-Я])МИТО|ДДС ВНОС/.test(txt))return 'customs';
+  if(/ЗАПЛАТ|ВЪЗНАГРАЖДЕНИЕ/.test(txt))return 'salary';
+  if(/ПО КРЕДИТ|ПО ЗАЕМ|ГЛАВНИЦА|ПОГАСЯВАНЕ|ЛИХВ/.test(rs)&&!/Ф-?РА|ФАКТУРА/.test(txt))return 'credit';
+  if(/КОМИСИОННА|(^|[^А-Я])ТАКС[АИ]([^А-Я]|$)|ОТСТЪПКА ИЗПЪЛНЕНО|ВН\.НА ПАРИ/.test(txt)&&!isIban(m.iban))return 'fee';
+  if(/\bATM\b|БАНКОМАТ|ВНОСКА НА КАСА|ТЕГЛЕНЕ/.test(txt))return 'atm';
+  if(/ЗАЕМ/.test(rs)||(/ЗАХРАНВАНЕ/.test(rs)&&!/(^|\s)(ЕООД|ООД|АД|ЕАД|EOOD|OOD|LTD)(\s|$)/i.test(m.name)))return 'owner';
+  if(/(^|\s)(ЗАД|ЗК)\s|ЗАСТРАХОВ|АРМЕЕЦ|УНИКА|БУЛСТРАД|ЕВРОИНС/.test(txt))return 'insurance';
+  return '';
+}
+const isCard=m=>/^[A-Z]{3} \S/.test(m.name||'')&&!isIban(m.iban);
+
+// ── Партньори: едно лице с всичките му имена, ЕИК и сметки ──
+function buildPartners(st){
+  const par=new Map(),vins=new Map();
+  const find=x=>{if(!par.has(x)){par.set(x,x);if(x.startsWith('v:'))vins.set(x,x);}let r=x;while(par.get(r)!==r)r=par.get(r);while(par.get(x)!==r){const n=par.get(x);par.set(x,r);x=n;}return r;};
+  const uni=(a,b,force)=>{const x=find(a),y=find(b);if(x===y)return true;const vx=vins.get(x),vy=vins.get(y);if(vx&&vy&&!force)return false;par.set(y,x);if(!vx&&vy)vins.set(x,vy);return true;};
+  (st.merges||[]).forEach(([a,b])=>uni(a,b,true));
+  const keysOf=n=>{const parts=String(n||'').split('/').map(nameKey).filter(k=>k.length>=2);const w=nameKey(n);return [...new Set([w,...parts])].filter(k=>k.length>=2);};
+  st.docs.forEach(d=>{const ks=keysOf(d.name),v=vinKey(d.vin);if(v)ks.forEach(k=>uni('v:'+v,'k:'+k));else if(ks.length)ks.forEach(k=>uni('k:'+ks[0],'k:'+k));});
+  st.moves.forEach(m=>{const k=nameKey(m.name);if(k)find('k:'+k);if(isIban(m.iban)){if(k)uni('k:'+k,'i:'+m.iban);else find('i:'+m.iban);}});
+  const P=new Map();
+  const get=node=>{const r=find(node);let p=P.get(r);if(!p){p={id:r,names:new Map(),nodes:new Set(),vin:'',ibans:new Set(),docs:[],moves:[]};P.set(r,p);}p.nodes.add(node);return p;};
+  st.docs.forEach(d=>{const v=vinKey(d.vin),k=nameKey(d.name);const p=get(v?'v:'+v:k?'k:'+k:'x:'+d.id);if(k)p.nodes.add('k:'+k);if(v&&!p.vin)p.vin=v;if(d.name)p.names.set(d.name,(p.names.get(d.name)||0)+3);p.docs.push(d);d.p=p;});
+  st.moves.forEach(m=>{const k=nameKey(m.name);const p=get(k?'k:'+k:isIban(m.iban)?'i:'+m.iban:'x:'+m.id);if(isIban(m.iban)){p.nodes.add('i:'+m.iban);p.ibans.add(m.iban);}if(m.name)p.names.set(m.name,(p.names.get(m.name)||0)+1);p.moves.push(m);m.p=p;});
+  P.forEach(p=>{p.name='';let b=0;p.names.forEach((c,n)=>{const w=c+(/[А-Я]/i.test(n)?.5:0);if(w>b){b=w;p.name=n;}});p.name=p.name.replace(/^"\s*|\s*"$/g,'')||'(без име)';p.pref={};});
+  (st.prefs||[]).forEach(f=>{const seen=new Set();f.nodes.forEach(n=>{if(!par.has(n))return;const p=P.get(find(n));if(p&&!seen.has(p)){seen.add(p);Object.assign(p.pref,f.v);}});});
+  return {P,find,uni};
+}
+
+// ── Автоматично засичане ──
+const GENERIC=new Set('SOFIA BULGARIA BALGARIIA BULGARIIA BG AUTO AVTO BATERI TREID TREIDING GRUP GROUP EKSPRES EKSPRESS SERVIZ MARKET SENTAR TSENTAR INTERNESHANAL ENERGO APP COM ONLINE SOFIIA PLIUS KAR DELIVARI DIDZHITAL'.split(' '));
+function run(st){
+  const tol=st.set.tol??5,dif=st.set.diff??100;const near=(a,b)=>Math.abs(a-b)<=dif&&Math.abs(a-b)<=Math.abs(b)*.02;
+  const own=st.set.own||[];
+  const ctx={rules:st.rules,ownKeys:new Set(own.map(nameKey).filter(Boolean)),ownIbans:new Set(st.set.ownIbans||[])};
+  let B=buildPartners(st);
+  const out=[];                                  // автоматичните разнасяния
+  const rej=st.rejects||{};
+  const byId=new Map(st.docs.map(d=>[d.id,d])),mvId=new Map(st.moves.map(m=>[m.id,m]));
+  st.docs.forEach(d=>{d.cash=d.dir==='out'?d.total:-d.total;d.rem=d.cash;d.dg=digits(d.num);d.numL='';d.pays=[];});
+  st.moves.forEach(m=>{m.rem=m.amt;m.cat=m.cat0==='-'?'':m.cat0||category(m,ctx);m.card=isCard(m);if(!m.R){m.R=parseReason(m.reason);if(m.card)m.R={...m.R,nums:[],all:[],comp:'',partial:false};}m.found=[];m.miss=[];m.flag='';m.S=null;m.cp=null;m.pair='';m.dupOf='';});
+  const apply=(s)=>{s.items=s.items.filter(i=>byId.has(i.doc));s.items.forEach(i=>{const d=byId.get(i.doc);d.rem-=i.amt;d.pays.push({s,amt:i.amt});});const m=s.mv&&mvId.get(s.mv);if(m){s.items.forEach(i=>m.rem-=i.amt);m.S=s;}};
+  const settle=(kind,m,items,conf,why,extra)=>{const s={id:'a:'+(m?m.id:kind+items[0].doc),kind,date:m?m.date:extra.date,mv:m?m.id:'',items,conf,why,auto:true,...(extra||{})};if(m&&m.S){m.S.items.push(...items);if(conf<m.S.conf)m.S.conf=conf;items.forEach(i=>{const d=byId.get(i.doc);d.rem-=i.amt;d.pays.push({s:m.S,amt:i.amt});m.rem-=i.amt;});return m.S;}out.push(s);apply(s);return s;};
+  (st.sett||[]).forEach(s=>{if(s.mv&&!mvId.has(s.mv))return;apply(s);});
+  const open=d=>Math.abs(d.rem)>tol;
+  const ok=(m,d)=>!rej[m.id+'|'+d.id];
+  const busy=m=>m.S&&!m.S.auto||m.noauto||['own','tax','customs','salary','fee','atm','owner','credit'].includes(m.cat);
+
+  // указател по последни цифри
+  const idx=new Map();const addI=(k,d)=>{let a=idx.get(k);if(!a)idx.set(k,a=[]);a.push(d);};
+  st.docs.forEach(d=>{if(d.dg)addI(d.dg.slice(-3),d);});
+  const simC=new Map();const pSim=(m,p)=>{const k=m.p.id+'|'+p.id;let v=simC.get(k);if(v===undefined){v=0;const ks=[...m.p.nodes].filter(n=>n[0]==='k').map(n=>n.slice(2)),ps=[...p.nodes].filter(n=>n[0]==='k').map(n=>n.slice(2));for(const a of ks)for(const b of ps)v=Math.max(v,(a.length>=4&&b.startsWith(a)||b.length>=4&&a.startsWith(b))?.85:sim(a,b));simC.set(k,v);}return v;};
+
+  // картови покупки: намира доставчика по дума от името на търговеца
+  const sup=[...B.P.values()].filter(p=>p.docs.some(d=>d.dir==='in')).map(p=>({p,t:[...p.names.keys()].flatMap(toks).filter(t=>t.length>=4&&!GENERIC.has(t))}));
+  st.moves.forEach(m=>{if(!m.card||m.p.docs.length)return;const w=toks(m.name.slice(4)).filter(t=>!GENERIC.has(t));const tail=w.slice(-4);let best=null;for(const s of sup)for(const t of s.t)for(const x of tail)if(x===t||(t.length>=6&&(x.startsWith(t)||(x.length>=6&&t.startsWith(x))))){if(!best||t.length>best.l)best={p:s.p,l:t.length};}if(best)m.cp=best.p;});
+  const partnerOf=m=>m.cp||m.p;
+
+  // 1) кои документи цитира всяко плащане
+  function cite(m){
+    const R=m.R,p=partnerOf(m),sg=Math.sign(m.amt),found=[],used=new Set(),miss=[];
+    const pd=p.docs;
+    // номера с букви („DR125892“, „40/INV/86“) — търсят се целите в текста
+    for(const d of pd){const c=d.cn??(d.cn=compact(d.num));if(/[A-Z]/.test(c)&&c.length>=5&&R.comp.includes(c)&&ok(m,d)){found.push({d,sc:1});used.add(d);}}
+    for(const n of R.nums.length?R.nums:R.all.filter(x=>x.t.length>=2)){
+      if(found.some(f=>f.sc===1&&digits(f.d.num)===n.t))continue;
+      let best=null;const tryD=(d,near,pen)=>{if(used.has(d)||!ok(m,d))return;let s=numScore(n.t,d.dg,near);if(!s&&n.t.length<4&&n.t!==d.dg)return;if(!s)return;
+        if(n.t.length<4&&s<1&&!R.nums.length)return;
+        if(s===.5&&!R.dates.includes(d.date)&&Math.abs(d.cash-m.amt)>100)return;   // съседен номер в поредицата не е правописна грешка
+        if(n.pre&&s===.9){const z=split0(d.dg);if(z&&z[0]!==n.pre)s-=.15;}
+        if(Math.sign(d.cash)===sg)s+=.02;if(open(d))s+=.03;if(R.dates.includes(d.date))s+=.04;if(Math.abs(d.cash-m.amt)<=tol)s+=.03;
+        const lag=dayN(m.date)-dayN(d.date);if(lag<-60||lag>500)s-=.2;
+        s-=pen;if(!best||s>best.s)best={d,s};};
+      pd.forEach(d=>tryD(d,true,0));
+      if((!best||best.s<.6)&&n.t.length>=4){
+        for(const d of idx.get(n.t.slice(-3))||[]){if(d.p===p)continue;
+          const x=numScore(n.t,d.dg);if(!x)continue;
+          const same=Math.abs(d.cash-m.amt)<=tol,sm=pSim(m,d.p);
+          if(d.dir==='out'&&sg>0?(x>=.97&&(sm>=.45||same||!pd.length)||x>=.8&&same||x>=.8&&sm>=.75):(x>=.97&&n.t.length>=5&&(same||sm>=.6)||x>=.8&&same&&sm>=.5))tryD(d,false,.1);}
+      }
+      if(best&&best.s>=.45){found.push({d:best.d,sc:best.s});used.add(best.d);}
+      else if(R.nums.length)miss.push(n.raw);
+    }
+    m.found=found.map(f=>f.d);m.miss=miss;m.fsc=found.length?Math.min(...found.map(f=>f.sc)):0;
+  }
+  const order=[...st.moves].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  const act=order.filter(m=>!busy(m));
+  act.forEach(cite);
+
+  const fill=(docs,amt)=>{let left=amt;return docs.map((d,i)=>{const a=i===docs.length-1?left:d.rem;left-=a;return {doc:d.id,amt:a};});};
+  // подмножество от документи с точна сума
+  function subset(list,target,min,max,limit=2){
+    const res=[];let nodes=0;const L=list.slice().sort((a,b)=>Math.abs(b.rem)-Math.abs(a.rem));
+    const suf=new Array(L.length+1).fill(0);for(let i=L.length-1;i>=0;i--)suf[i]=suf[i+1]+Math.abs(L[i].rem);
+    const T=Math.abs(target);
+    (function go(i,sum,pick){if(res.length>=limit||++nodes>150000)return;if(pick.length>=min&&Math.abs(sum-T)<=1){res.push(pick.slice());return;}
+      if(i>=L.length||pick.length>=max||sum>T+1||sum+suf[i]<T-1)return;
+      pick.push(L[i]);go(i+1,sum+Math.abs(L[i].rem),pick);pick.pop();go(i+1,sum,pick);})(0,0,[]);
+    return res;
+  }
+  // 2) цитирани и сумата съвпада точно
+  for(const m of act){if(!m.found.length)continue;const o=m.found.filter(open);if(!o.length)continue;const S=o.reduce((a,d)=>a+d.rem,0);
+    if(Math.abs(S-m.rem)<=Math.max(tol,o.length*2))settle('bank',m,fill(o,m.rem),m.fsc>=.75?3:2,m.fsc>=.75?'номер и сума':'сходен номер, същата сума');}
+  // научени партньори: щом номерът и сумата съвпадат, сметката/името са на този партньор
+  const learned=[];act.forEach(m=>{if(m.S&&m.S.auto&&m.S.conf===3&&!m.cp){const ps=new Set(m.S.items.map(i=>byId.get(i.doc).p));if(ps.size===1){const p=[...ps][0];if(p!==m.p&&!m.p.docs.length&&!m.card)learned.push([m.p,p]);}}});
+  const lm=new Map();learned.forEach(([a,b])=>{if(!lm.has(a))lm.set(a,b);else if(lm.get(a)!==b)lm.set(a,null);});
+  lm.forEach((b,a)=>{if(!b||a===b)return;a.moves.forEach(m=>{m.p=b;b.moves.push(m);});a.nodes.forEach(n=>b.nodes.add(n));a.ibans.forEach(n=>b.ibans.add(n));a.names.forEach((c,n)=>b.names.set(n,(b.names.get(n)||0)+c));B.P.delete(a.id);b.auto=(b.auto||[]).concat([...a.names.keys()]);});
+  // и по много близко име (правописни разлики)
+  const withDocs=[...B.P.values()].filter(p=>p.docs.length);
+  [...B.P.values()].forEach(a=>{if(a.docs.length||a.moves.some(m=>m.card)||!a.moves.length)return;const ka=[...a.nodes].filter(n=>n[0]==='k').map(n=>n.slice(2));let best=null,sec=0;for(const b of withDocs){let v=0;for(const x of ka)for(const n of b.nodes)if(n[0]==='k'){const y=n.slice(2);if(Math.min(x.length,y.length)>=5)v=Math.max(v,sim(x,y));}if(!best||v>best.v){sec=best?best.v:0;best={b,v};}else if(v>sec)sec=v;}
+    if(best&&best.v>=.86&&best.v-sec>.05){a.moves.forEach(m=>{m.p=best.b;best.b.moves.push(m);});a.nodes.forEach(n=>best.b.nodes.add(n));a.ibans.forEach(n=>best.b.ibans.add(n));a.names.forEach((c,n)=>best.b.names.set(n,c));B.P.delete(a.id);best.b.auto=(best.b.auto||[]).concat([...a.names.keys()]);}});
+  B.P.forEach(p=>p.nodes.forEach(n=>{if(p.id!==n)B.uni(p.id,n);}));
+  act.forEach(m=>{if(!m.S||m.S.auto&&Math.abs(m.rem)>tol)cite(m);});
+
+  const cand=(m,sgn=1)=>{const p=partnerOf(m),sg=Math.sign(m.rem)*sgn;return p.docs.filter(d=>open(d)&&Math.sign(d.rem)===sg&&ok(m,d));};
+  const inWin=(m,d,back,fwd)=>{const l=dayN(m.date)-dayN(d.date);return l>=-fwd&&l<=back;};
+  function learnNum(m,docs){if(docs.length===1&&!docs[0].num&&m.miss.length===1&&digits(m.miss[0]).length>=4){docs[0].numL=m.miss[0];docs[0].dg=digits(m.miss[0]);m.miss=[];}else if(docs.length&&docs.every(d=>!d.num)&&docs.length===m.miss.length)m.miss=[];}
+  // 3) плащания без открит номер: партньор + сума
+  function byAmount(m){
+    if(!m.rem||Math.abs(m.rem)<=tol)return;const p=partnerOf(m);if(!p.docs.length)return;
+    const cited=m.R.nums.length>0&&!m.card;
+    let c=cand(m).filter(d=>inWin(m,d,m.card?45:200,/ПРОФ|PROF/i.test(m.reason)?14:m.card?4:5));
+    const prof=/ПРОФ|PROF/i.test(m.reason);
+    if(cited)c=c.filter(d=>!d.dg||((m.R.dates.includes(d.date)||(prof&&inWin(m,d,5,14)))&&Math.abs(d.rem-m.rem)<=tol));   // друг номер → не е тази фактура
+    if(!c.length)return;
+    const ex=c.filter(d=>Math.abs(d.rem-m.rem)<=Math.min(tol,2));
+    if(ex.length){ex.sort((a,b)=>(m.R.dates.includes(b.date)-m.R.dates.includes(a.date))||(a.date<b.date?-1:1));
+      const d=ex[0],lag=dayN(m.date)-dayN(d.date);const sure=(ex.length===1||m.R.dates.includes(d.date))&&lag<=75&&(!cited||!d.dg);
+      settle('bank',m,[{doc:d.id,amt:m.rem}],sure?3:2,ex.length>1?'сума (има и други със същата сума)':'партньор и сума');learnNum(m,[d]);return;}
+    const k=m.miss.length;
+    if(cited&&k>1){const near=c.filter(d=>inWin(m,d,150,3)).sort((a,b)=>a.date<b.date?1:-1).slice(0,20);const r=subset(near,m.rem,k,k);if(r.length===1){settle('bank',m,fill(r[0],m.rem),2,k+' фактури с точна обща сума');learnNum(m,r[0]);return;}}
+    if(!cited){const near=c.filter(d=>inWin(m,d,100,3)).sort((a,b)=>a.date<b.date?1:-1).slice(0,12);const r=subset(near,m.rem,2,3);if(r.length===1)settle('bank',m,fill(r[0],m.rem),2,r[0].length+' фактури с точна обща сума');}
+  }
+  // 4) цитирани, но сумата е друга
+  for(const m of act){
+    if(m.S&&!m.S.auto||Math.abs(m.rem)<=tol)continue;
+    if(!m.found.length){byAmount(m);continue;}
+    let o=m.found.filter(open);
+    if(!o.length){if(!m.S&&!m.miss.length&&m.found.some(d=>Math.sign(d.cash)===Math.sign(m.amt)))m.flag=Math.abs(m.amt)<=dif?'over':'dup';continue;}
+    const sg=Math.sign(m.rem),S=o.reduce((a,d)=>a+d.rem,0);
+    if(Math.abs(S-m.rem)<=Math.max(tol,o.length*2)){settle('bank',m,fill(o,m.rem),m.fsc>=.75?3:2,'номер и остатък');continue;}
+    if(near(S,m.rem)&&!m.miss.length&&!m.R.partial){settle('bank',m,fill(o,m.rem),2,'номер, малка разлика в сумата');continue;}
+    if(Math.sign(S)!==sg){o=o.filter(d=>Math.sign(d.rem)===sg);if(!o.length)continue;}
+    const S2=o.reduce((a,d)=>a+d.rem,0);
+    if(Math.abs(S2)>Math.abs(m.rem)){
+      const cr=cand(m,-1).filter(d=>!o.includes(d)&&inWin(m,d,200,10)).slice(0,10);           // липсващо кредитно известие
+      const r=cr.length?subset(cr,S2-m.rem,1,3):[];
+      if(r.length===1){const all=[...r[0],...o];settle('bank',m,fill(all,m.rem),2,'номер, приспаднато КИ');continue;}
+      if(o.length>1){const q=subset(o.filter(d=>Math.sign(d.rem)===sg),m.rem,1,o.length);if(q.length===1){settle('bank',m,fill(q[0],m.rem),2,'част от цитираните');continue;}}
+      o.sort((a,b)=>Math.sign(a.rem)===sg&&Math.sign(b.rem)!==sg?1:Math.sign(b.rem)===sg&&Math.sign(a.rem)!==sg?-1:a.date<b.date?-1:1);
+      let left=m.rem;const items=[];for(const d of o){if(!left)break;const a=Math.sign(d.rem)!==sg?d.rem:Math.abs(d.rem)<=Math.abs(left)?d.rem:left;items.push({doc:d.id,amt:a});left-=a;}
+      settle('bank',m,items,o.length===1&&(m.R.partial||m.fsc>=.85)?3:2,'частично плащане');
+    }else{
+      const rest=m.rem-S2;let c=cand(m).filter(d=>!o.includes(d)&&inWin(m,d,150,5));if(m.miss.length)c=c.filter(d=>!d.dg);
+      const k=m.miss.length;const r=c.length?subset(c.sort((a,b)=>a.date<b.date?1:-1).slice(0,14),rest,k||1,k||2):[];
+      if(r.length===1){settle('bank',m,fill([...o,...r[0]],m.rem),2,'номер + още фактури за точната сума');learnNum(m,r[0]);continue;}
+      settle('bank',m,o.map(d=>({doc:d.id,amt:d.rem})),m.miss.length?3:2,m.miss.length?'номер (част от цитираните липсват)':'номер, платено повече');
+      if(!m.miss.length)m.flag='over';
+    }
+  }
+  for(const m of act)if(!m.S&&m.found.length===0)byAmount(m);                                   // втори опит след научените номера
+
+  // 5) карта при доставчик, който не се познава по име: единствена фактура със същата сума до 3 дни от покупката
+  for(const m of act){if(!m.card||m.S||m.amt>=0||m.amt>-300)continue;const day=m.R.dates[0]||m.date;const c=st.docs.filter(d=>d.dir==='in'&&Math.abs(d.rem-m.amt)<=1&&open(d)&&ok(m,d)&&Math.abs(dayN(day)-dayN(d.date))<=3);if(c.length===1)settle('bank',m,[{doc:c[0].id,amt:m.rem}],2,'карта: същата сума и дата');}
+  // 6) кредитно известие срещу фактура със същата сума
+  B.P.forEach(p=>{for(const dir of ['out','in']){const cr=p.docs.filter(d=>d.dir===dir&&d.total<0&&open(d)&&!d.noauto);for(const c of cr){const f=p.docs.filter(d=>d.dir===dir&&d.total>0&&d.date<=c.date&&Math.abs(d.rem+c.rem)<=Math.min(tol,2)).sort((a,b)=>a.date<b.date?1:-1)[0];if(f&&!rej[c.id+'|'+f.id])settle('offset',null,[{doc:f.id,amt:f.rem},{doc:c.id,amt:c.rem}],2,'КИ за цялата фактура',{date:c.date});}}});
+  // 7) в брой / карта / наложен платеж — запомнено за документа или за партньора
+  const KIND={cash:'cash',card:'card',cod:'cod'};
+  st.docs.forEach(d=>{if(!open(d))return;const pf=d.p.pref,way=d.pay||(d.dir==='out'?pf.payOut:pf.payIn);if(!KIND[way]||rej['way|'+d.id])return;
+    if(!d.pay&&pf[d.dir==='out'?'fromOut':'fromIn']&&d.date<pf[d.dir==='out'?'fromOut':'fromIn'])return;
+    settle(way,null,[{doc:d.id,amt:d.rem}],3,d.pay?'записано във фактурата':'запомнено за партньора',{date:d.payDate||d.date});});
+  // състояния
+  st.docs.forEach(d=>{d.due=d.due0||dayAdd(d.date,+(d.p.pref[d.dir==='out'?'termOut':'termIn']??st.set[d.dir==='out'?'termOut':'termIn']??0));
+    d.small=d.pays.length>0&&Math.abs(d.rem)>tol&&Math.abs(d.rem)<=dif&&Math.abs(d.rem)<=Math.abs(d.cash)*.02;
+    d.left=!d.total||Math.abs(d.rem)<=tol||d.small?0:d.rem;
+    d.st=!d.left?'paid':d.pays.length&&Math.abs(d.rem)<Math.abs(d.cash)?'part':'open';});
+  // едно и също плащане два пъти: същият партньор, сума и цитиран номер
+  const sums=new Map();st.moves.forEach(m=>{const k=partnerOf(m).id+'|'+m.R.nums.map(n=>n.t).sort().join();if(!sums.has(k))sums.set(k,new Set());sums.get(k).add(m.amt);});
+  const seen=new Map();order.forEach(m=>{if(!m.R.nums.length||m.cat||m.R.partial)return;const kk=partnerOf(m).id+'|'+m.R.nums.map(n=>n.t).sort().join();if(sums.get(kk).size>1)return;const k=kk+'|'+m.amt;const q=seen.get(k);if(q&&dayN(m.date)-dayN(q.date)<=90&&!(m.S&&q.S)){if(!m.S||m.S.auto){m.flag='dup';m.dupOf=q.id;}}else seen.set(k,m);});
+  // върнат превод: двете движения се закриват едно с друго
+  order.filter(m=>m.cat==='back'&&!m.S).forEach(m=>{const q=order.filter(x=>x!==m&&!x.S&&!x.pair&&x.amt===-m.amt&&partnerOf(x)===partnerOf(m)&&Math.abs(dayN(x.date)-dayN(m.date))<=60).sort((a,b)=>Math.abs(dayN(a.date)-dayN(m.date))-Math.abs(dayN(b.date)-dayN(m.date)))[0];if(q){q.pair=m.id;m.pair=q.id;q.cat='back';q.flag='';}});
+  st.moves.forEach(m=>{const s=m.S;m.pp=partnerOf(m);m.left=s&&Math.abs(m.rem)<=Math.max(tol,Math.min(dif,Math.abs(m.amt)*.02))?0:m.rem;
+    m.st=s?(!m.left?(s.auto&&s.conf<3?'check':'done'):'part'):(m.cat?'nodoc':'open');});
+  return {P:B.P,auto:out,byId,mvId,find:B.find};
+}
+// предложения за ръчно разнасяне
+function suggest(st,m,limit=12){
+  const sg=Math.sign(m.rem),R=m.R;
+  return st.docs.filter(d=>Math.abs(d.rem)>(st.set.tol??5)).map(d=>{
+    let s=0;const p=m.pp||m.p,same=Math.abs(d.rem-m.rem)<=2,lag=dayN(m.date)-dayN(d.date);
+    if(d.p===p)s+=40;else{const v=Math.max(0,...[...d.p.names.keys()].slice(0,3).map(n=>sim(nameKey(n),nameKey(m.name))));if(v>.5)s+=v*(v>.65?46:25);}
+    const ns=Math.max(0,...R.nums.map(n=>numScore(n.t,d.dg,true)));s+=ns*35;
+    if(same)s+=30;if(R.dates.includes(d.date))s+=8;
+    if(Math.sign(d.rem)!==sg)s-=15;if(lag<-10)s-=15;if(lag>200)s-=8;if(Math.abs(lag)<=5)s+=5;
+    return {d,s};}).filter(x=>x.s>=30).sort((a,b)=>b.s-a.s||(a.d.date<b.d.date?1:-1)).slice(0,limit).map(x=>x.d);
+}
+
+// ── Разчитане на файлове ──
+function parseCsv(t){
+  t=t.replace(/^\ufeff/,'');const first=t.slice(0,t.indexOf('\n')+1||t.length);
+  const cnt=c=>first.replace(/"[^"]*"/g,'').split(c).length;const sep=[',',';','\t'].sort((a,b)=>cnt(b)-cnt(a))[0];
+  const rows=[];let r=[],c='',q=false;
+  for(let i=0;i<t.length;i++){const h=t[i];if(q){if(h==='"'){if(t[i+1]==='"'){c+='"';i++;}else q=false;}else c+=h;}
+    else if(h==='"')q=true;else if(h===sep){r.push(c);c='';}else if(h==='\n'){r.push(c);rows.push(r);r=[];c='';}else if(h!=='\r')c+=h;}
+  if(c||r.length){r.push(c);rows.push(r);}return rows;
+}
+const clean=s=>String(s??'').replace(/&#x[0-9a-f]+;/gi,' ').replace(/\s+/g,' ').trim();
+const FIELDS={ // ред = важност; първо точно съвпадение, после „започва с“, после „съдържа“
+  to:['към фактура','към документ'],
+  num:['№ на документ','номер на документ','№ документ','документ №','номер на фактура','фактура №','№ на фактура','номер','№','invoice number','документ','фактура'],
+  type:['тип на документ','вид на документа','вид документ','тип документ','тип','вид'],
+  date:['дата на издаване','дата на документ','дата на фактура','дата документ','дата','дан. събитие','данъчно събитие','date'],
+  due:['падеж','срок за плащане','платима до'],
+  vin:['идент. № на доставчика','идент. № на получателя','идент. №','вин','ин по зддс','ддс номер','ддс №','еик','булстат','ин на контрагента'],
+  name:['наименование на доставчика','наименование на получателя','име на контрагента','партньор','контрагент','клиент','доставчик','получател','наименование','фирма','име'],
+  net:['0210','сума без ддс','данъчна основа','дан. основа','сума на до','стойност без ддс','без ддс'],
+  vat:['0220','ст-ст ддс','начислен ддс','сума ддс','стойност ддс','ддс'],
+  total:['сума по фактура','сума с ддс','обща сума','общо с ддс','крайна сума','всичко','тотал','общо','стойност','сума'],
+  pay:['нач. плащане','начин на плащане','начин плащане','тип плащане','вид плащане'],
+  payDate:['дата плащане','дата на плащане','платено на'],
+  period:['период'],cur:['валута'],note:['предмет на доставка','описание','основание','коментар','забележка']
+};
+function mapHeader(h){
+  const H=h.map(c=>clean(c).toLowerCase());const m={},used=new Set();
+  for(const [f,keys] of Object.entries(FIELDS)){m[f]=-1;
+    for(const mode of [0,1,2]){for(const k of keys){const i=H.findIndex((c,j)=>c&&!used.has(j)&&(mode===0?c===k:mode===1?c.startsWith(k):(k.length>=3&&c.includes(k)))&&!(f==='num'&&/^към /.test(c))&&!(f==='date'&&/плащ/.test(c))&&!(f==='total'&&/без ддс|ддс$/.test(c)&&!/с ддс/.test(c))&&!(f==='num'&&/дата|тип|вид|ддс|сума/.test(c))&&!(f==='type'&&/плащ/.test(c)));if(i>=0){m[f]=i;used.add(i);break;}}if(m[f]>=0)break;}}
+  return m;
+}
+function findTable(rows){
+  let best=null;for(let i=0;i<Math.min(rows.length,40);i++){const m=mapHeader(rows[i]||[]);const n=['date','name','num','net','vat','total','type'].filter(k=>m[k]>=0).length;if(m.date>=0&&(m.net>=0||m.total>=0)&&n>=4&&(!best||n>best.n))best={i,m,n};}
+  return best;
+}
+const docType=t=>{t=String(t||'').toLowerCase();if(/кредит|^0?3\b/.test(t))return 'КИ';if(/дебит|^0?2\b/.test(t))return 'ДИ';if(/протокол|^09|^0?9\b/.test(t))return 'Протокол';if(/митнич|^0?7\b/.test(t))return 'МД';if(/проформ/.test(t))return 'Проформа';return 'Фактура';};
+const payWay=t=>{t=String(t||'').toLowerCase();if(/брой|каса|cash/.test(t))return 'cash';if(/карт|пос/.test(t))return 'card';if(/наложен/.test(t))return 'cod';return '';};
+function mkDoc(o){
+  let net=o.net,vat=o.vat,total=o.total;if(total===null||total===undefined)total=(net||0)+(vat||0);
+  if(net===null||net===undefined)net=total-(vat||0);if(vat===null||vat===undefined)vat=total-net;
+  if(o.type==='КИ'){net=-Math.abs(net);vat=-Math.abs(vat);total=-Math.abs(total);}
+  const per=/^20\d{4}$/.test(o.period||'')?o.period.slice(0,4)+'-'+o.period.slice(4)+'-01':o.date;
+  const ex=x=>toEur(x,o.cur,per);
+  return {dir:o.dir,num:clean(o.num),date:o.date,name:clean(o.name),vin:clean(o.vin),type:o.type||'Фактура',net:ex(net),vat:ex(vat),total:ex(total),due0:o.due||'',pay:o.pay||'',payDate:o.payDate||'',note:clean(o.note)};
+}
+function docsFromTable(rows,t,dir){
+  const g=(r,f)=>t.m[f]>=0?r[t.m[f]]:undefined,out=[];let skip=0;
+  for(const r of rows.slice(t.i+1)){const date=iso(g(r,'date')),name=clean(g(r,'name'));
+    const total=cents(g(r,'total')),net=cents(g(r,'net')),vat=cents(g(r,'vat'));
+    if(!date||(total===null&&net===null)){if(r.some(c=>clean(c)))skip++;continue;}
+    out.push(mkDoc({dir,num:g(r,'num'),date,name,vin:g(r,'vin'),type:docType(g(r,'type')),net,vat,total,due:iso(g(r,'due')),pay:payWay(g(r,'pay')),payDate:iso(g(r,'payDate')),cur:clean(g(r,'cur')),period:clean(g(r,'period')).replace(/\D/g,'').slice(0,6),note:[g(r,'to')&&clean(g(r,'to'))?'към '+clean(g(r,'to')):'',g(r,'note')].filter(Boolean).join(' ')}));}
+  return {docs:out,skip,noNum:t.m.num<0||out.every(d=>!d.num)};
+}
+function detectTable(rows,fname){
+  const head=rows.slice(0,8).map(r=>(r||[]).map(clean).join(' ')).join(' ').toLowerCase(),h=head+' '+String(fname||'').toLowerCase();
+  // банка
+  for(let i=0;i<Math.min(rows.length,30);i++){const H=(rows[i]||[]).map(c=>clean(c).toLowerCase());
+    if(H.some(c=>c.includes('evp / iban')))return {kind:'paysera',i};
+    const f=(...k)=>H.findIndex(c=>k.some(x=>c.includes(x)));
+    const date=f('дата','вальор'),deb=f('дебит'),cre=f('кредит'),am=f('сума'),rs=f('основание','пояснен','описание'),nm=f('контрагент','наредител','получател','кореспондент','насрещна');
+    if(date>=0&&rs>=0&&nm>=0&&!H.some(c=>/ддс|данъчна/.test(c))&&((deb>=0&&cre>=0)||am>=0)&&(deb>=0||cre>=0||f('движение','тип','iban','сметка')>=0))
+      return {kind:'bank',i,c:{date,deb,cre,am,rs,nm,ib:f('iban','сметка'),cur:f('валута'),ty:f('дт/кт','движение','тип'),bal:f('салдо')}};}
+  const t=findTable(rows);if(!t)return null;
+  let dir='';if(/обявени продажби|declaredsales|справка получени|покупк|pokupki|доставк/.test(h)&&!/обявени покупки|declaredpurchases/.test(h))dir='in';
+  if(/обявени покупки|declaredpurchases|издадени фактури|справка издадени|prodagbi/.test(h)||(/продажби/.test(h)&&!/обявени продажби|declaredsales/.test(h)))dir='out';
+  const own=(head.match(/булстат:? ?(\d{9,13})/g)||[]).map(x=>x.match(/\d+/)[0]).pop()||'';
+  const src=/declared|обявени/.test(h)?'НАП':/издадени фактури|микроинвест|microinvest/.test(h)?'Микроинвест':'Таблица';
+  return {kind:'docs',t,dir,src,own};
+}
+const mv=(acc,o)=>({acc,date:o.date,amt:toEur(o.amt,o.cur,o.date),name:clean(o.name),iban:ibanOf(o.iban)||'',reason:clean(o.reason),ref:o.ref||'',fee:!!o.fee});
+function paysera(rows,i){
+  const out=[],H=rows[i].map(c=>clean(c).toLowerCase());const f=k=>H.findIndex(c=>c.includes(k));
+  const c={ty:f('тип'),st:f('извлечение'),id:f('превод'),d:f('дата'),n:f('получател'),ib:f('evp'),s:f('сума'),cu:f('валути'),r:f('основание'),bal:f('салдо')};
+  let gaps=0,prev=null;
+  for(const r of rows.slice(i+1)){const date=iso(r[c.d]),amt=cents(r[c.s]);if(!date||amt===null)continue;
+    const bal=cents(r[c.bal]);if(prev!==null&&bal!==null&&Math.abs(prev+amt-bal)>1)gaps++;prev=bal;
+    const fee=/комисион/i.test(r[c.ty]);
+    out.push({...mv('Пайсера',{date,amt,cur:r[c.cu],name:r[c.n],iban:r[c.ib],reason:(fee?'Комисионна: ':'')+(r[c.r]||''),fee}),ref:clean(r[c.st])||clean(r[c.id])+(fee?'k':'')});}
+  return {moves:out,gaps,bal:prev};
+}
+function bankTable(rows,b,acc){
+  const c=b.c,out=[];for(const r of rows.slice(b.i+1)){const date=iso(r[c.date]);if(!date)continue;let a=null;
+    if(c.deb>=0&&c.cre>=0&&c.deb!==c.cre){const d=cents(r[c.deb]),k=cents(r[c.cre]);a=k?Math.abs(k):d?-Math.abs(d):null;}
+    else{a=cents(r[c.am]);if(a!==null&&c.ty>=0&&/дебит|дт|debit|^d/i.test(clean(r[c.ty])))a=-Math.abs(a);}
+    if(a===null)continue;out.push(mv(acc,{date,amt:a,cur:c.cur>=0?clean(r[c.cur]):'',name:r[c.nm],iban:c.ib>=0?r[c.ib]:'',reason:r[c.rs]}));}
+  return {moves:out};
+}
+function dskXml(t){
+  const un=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(_,d)=>String.fromCharCode(d)).replace(/&amp;/g,'&');
+  const g=(s,k)=>un((s.match(new RegExp('<'+k+'>([\\s\\S]*?)</'+k+'>'))||[])[1]||'');
+  return {moves:[...t.matchAll(/<AccountMovement>([\s\S]*?)<\/AccountMovement>/g)].map(x=>{const s=x[1];const a=cents(g(s,'Amount'));const date=iso(g(s,'ValueDate'));if(a===null||!date)return null;
+    return mv('ДСК',{date,amt:/debit/i.test(g(s,'MovementType'))?-Math.abs(a):Math.abs(a),name:g(s,'OppositeSideName'),iban:g(s,'OppositeSideAccount'),reason:g(s,'Reason')});}).filter(Boolean)};
+}
+// Дневници за НАП (PRODAGBI.TXT / POKUPKI.TXT): редове с фиксирана ширина
+function diaryTxt(t,fname){
+  const dir=/prod/i.test(fname)?'out':/pok/i.test(fname)?'in':'';const out=[];let bad=0;
+  for(const l of t.split(/\r?\n/)){if(!l.trim())continue;const m=l.match(/^(.{15})(\d{6})(.{4})(.{15})(\d\d)(.{20})(\d\d\/\d\d\/\d{4})(.{15})(.{50})(.{30})(.*)$/);if(!m){bad++;continue;}
+    const a=m[11].match(/.{1,15}/g).map(x=>cents(x)??0);let net,vat;
+    if(dir==='in'){net=a[0]+a[1]+(a[3]||0);vat=(a[2]||0)+(a[4]||0);}else{net=a[0];vat=a[1];}
+    out.push(mkDoc({dir,num:m[6].trim(),date:iso(m[7]),vin:m[8].trim(),name:m[9].trim(),type:docType(m[5]),net,vat,total:net+vat,period:m[2],note:m[10].trim()}));}
+  return {docs:out,bad,dir};
+}
+
+// ── Добавяне без повторения ──
+let seq=0;const uid=p=>p+Date.now().toString(36)+(seq++).toString(36);
+function addMoves(st,list,imp){
+  const key=m=>m.ref?m.acc+'#'+m.ref:[m.acc,m.date,m.amt,m.iban||nameKey(m.name)].join('|');
+  const have=new Map(),to=[];st.moves.forEach(m=>{const k=key(m);if(!have.has(k))have.set(k,[]);have.get(k).push(m);});
+  let add=0,dup=0;for(const m of list){const k=key(m),q=have.get(k);if(q&&q.length){to.push(q.shift());dup++;continue;}const n={id:uid('m'),imp,...m};st.moves.push(n);to.push(n);add++;}
+  return {add,dup,to};
+}
+function addDocs(st,list,imp){
+  let add=0,dup=0,upd=0;const diff=[],to=[];const used=new Set();
+  const pk=d=>vinKey(d.vin)||nameKey(d.name),credit=d=>d.total<0?'-':'+';
+  const same=(a,b)=>{const va=vinKey(a.vin),vb=vinKey(b.vin);return va&&vb?va===vb:nameKey(a.name)===nameKey(b.name);};
+  const byN=new Map(),byT=new Map();const push=(M,k,d)=>{let a=M.get(k);if(!a)M.set(k,a=[]);a.push(d);};
+  const nk=d=>d.dir+digits(d.num)+credit(d),tk=d=>d.dir+Math.round(d.total/3);
+  const reg=d=>{if(digits(d.num))push(byN,nk(d),d);push(byT,tk(d),d);};st.docs.forEach(reg);
+  for(const d of list){let ex=null;
+    if(digits(d.num)){ex=(byN.get(nk(d))||[]).find(x=>same(x,d)||(d.dir==='out'&&(Math.abs(x.total-d.total)<=2||sim(nameKey(x.name),nameKey(d.name))>.7)));}
+    if(!ex){const k=Math.round(d.total/3);for(const q of [k,k-1,k+1]){ex=(byT.get(d.dir+q)||[]).find(x=>!used.has(x)&&(!digits(x.num)||!digits(d.num))&&same(x,d)&&Math.abs(x.total-d.total)<=2&&Math.abs(dayN(x.date)-dayN(d.date))<=(digits(x.num)||digits(d.num)?3:0));if(ex)break;}}
+    if(ex)to.push(ex);if(ex&&!used.has(ex)){used.add(ex);let ch=false;for(const f of ['num','vin','due0','pay','payDate','note'])if(!ex[f]&&d[f]){ex[f]=d[f];ch=true;}
+      if(Math.abs(ex.total-d.total)>2)diff.push({ex,d});ch?upd++:dup++;continue;}
+    if(ex){dup++;continue;}
+    const n={id:uid('d'),imp,...d};st.docs.push(n);to.push(n);used.add(n);if(digits(n.num))push(byN,nk(n),n);add++;}
+  return {add,dup,upd,diff,to};
+}
+return {num,cents,iso,dayN,dayAdd,fold,toks,nameKey,sim,vinKey,isIban,ibanOf,digits,numScore,parseReason,CATS,category,isCard,run,suggest,parseCsv,clean,mapHeader,findTable,detectTable,docsFromTable,docType,payWay,mkDoc,paysera,bankTable,dskXml,diaryTxt,addMoves,addDocs,uid,toEur,compact};
+})();
+</script>
+<script>
+// ═══════════════════════════════════════════════════════════════════
+//  ЕКРАН: състояние, запис в браузъра, таблици, прозорци
+// ═══════════════════════════════════════════════════════════════════
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const NB='\u00a0';
+function fm(c,sign){if(c===null||c===undefined)return '—';const a=Math.abs(Math.round(c)),s=String(Math.floor(a/100)).replace(/\B(?=(\d{3})+$)/g,NB)+','+String(a%100).padStart(2,'0');return (c<0?'−':sign&&c>0?'+':'')+s;}
+const fd=d=>d?d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4):'';
+const MON=['януари','февруари','март','април','май','юни','юли','август','септември','октомври','ноември','декември'];
+const MS=['яну','фев','мар','апр','май','юни','юли','авг','сеп','окт','ное','дек'];
+const mName=p=>MON[+p.slice(5,7)-1]+' '+p.slice(0,4);
+const today=()=>{const d=new Date();return E.iso(d);};
+const pl=(n,a,b)=>n+NB+(n===1?a:b);
+const WAY={bank:'по банка',cash:'в брой',card:'с карта',cod:'наложен платеж',offset:'прихващане',diff:'отписана разлика'};
+
+const DEF=()=>({v:1,docs:[],moves:[],sett:[],rejects:{},prefs:[],merges:[],nots:[],napSkip:[],rules:[],imports:[],backupAt:'',set:{own:[],ownIbans:[],tol:5,diff:100,termOut:14,termIn:14,cashLimit:511292,firm:''}});
+let st=DEF(),A={P:new Map(),auto:[],byId:new Map(),mvId:new Map()};
+const DK=['id','imp','dir','num','date','name','vin','type','net','vat','total','due0','pay','payDate','note','nap','napV','napOwn'],MK=['id','imp','acc','date','amt','name','iban','reason','ref','cat0'];
+const pick=(o,k)=>{const r={};for(const x of k)if(o[x]!==undefined&&o[x]!=='')r[x]=o[x];return r;};
+const dump=()=>({...st,docs:st.docs.map(d=>pick(d,DK)),moves:st.moves.map(m=>pick(m,MK)),sett:st.sett.map(s=>({...s,items:s.items.map(i=>({...i}))}))});
+function hydrate(o){const d=DEF();const s={...d,...o,set:{...d.set,...(o.set||{})}};s.docs=s.docs.map(x=>({num:'',vin:'',name:'',due0:'',pay:'',payDate:'',note:'',type:'Фактура',...x}));s.moves=s.moves.map(x=>({name:'',iban:'',reason:'',ref:'',cat0:'',...x}));return s;}
+
+// ── Запис: IndexedDB в този браузър ──
+const DB={
+  open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open('razplashtania',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));},
+  async get(k){const d=await this.open();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});},
+  async set(k,v){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);});}
+};
+let saveT=0,saveState='',bc=null;const tabId=Math.random().toString(36).slice(2);
+try{bc=new BroadcastChannel('razplashtania');bc.onmessage=async e=>{if(e.data===tabId)return;const o=await DB.get('state');if(o){st=hydrate(o);recalc();if(!$('dialog[open]'))render();}};}catch(e){}
+function save(){clearTimeout(saveT);saveState='Записвам…';drawSaved();saveT=setTimeout(async()=>{try{await DB.set('state',dump());const d=new Date();saveState='Записано в '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');bc&&bc.postMessage(tabId);}catch(e){saveState='⚠ Не се записва! Свали архив от „Настройки“.';toast('Браузърът не позволи записа: '+(e&&e.message||e)+'. Свали архив от „Настройки“, за да не загубиш данните.');}drawSaved();},150);}
+const drawSaved=()=>{const e=$('#saved');if(e)e.textContent=saveState;};
+
+// ── Промяна с възможност за връщане ──
+let undo=[];
+function commit(msg,fn){const snap=JSON.stringify(dump());const r=fn();if(r===false)return false;undo.push(snap);if(undo.length>8)undo.shift();st.dirty=1;recalc();save();render();if(msg)toast(typeof r==='string'?r:msg,true);return true;}
+function doUndo(){const s=undo.pop();if(!s)return;st=hydrate(JSON.parse(s));recalc();save();render();toast('Върнато.');napSeen='';napLater();}
+function recalc(){st.sett=st.sett.filter(s=>s.items.length);A=E.run(st);}
+let toastT=0;function toast(t,u){$('#toast')?.remove();const d=document.createElement('div');d.id='toast';d.className='toast';d.setAttribute('role','status');d.innerHTML='<span>'+esc(t)+'</span>'+(u&&undo.length?'<button data-a="undo">Върни</button>':'');document.body.append(d);clearTimeout(toastT);toastT=setTimeout(()=>d.remove(),u?9000:5000);}
+
+// ── Смятания за показване ──
+const leftOf=d=>(d.dir==='out'?d.left:-d.left)||0;                        // оставащо в знака на документа (КИ е с минус)
+const isLate=d=>d.left&&d.total>0&&d.due<today();
+const lateDays=d=>E.dayN(today())-E.dayN(d.due);
+const openDocs=dir=>st.docs.filter(d=>d.dir===dir&&d.left);
+const sum=(l,f)=>l.reduce((a,x)=>a+f(x),0);
+const numOf=d=>d.num||(d.numL?d.numL:'');
+const numHtml=d=>d.num?esc(d.num):d.numL?esc(d.numL)+' <span class="tag" title="Номерът е взет от банковото основание">от банката</span>':'<span class="mut">без номер</span>';
+const pId=p=>esc(p.id);
+const pLink=p=>'<button class="lnk" data-a="partner" data-id="'+pId(p)+'">'+esc(p.name)+'</button>';
+function asof(d,D){if(!D)return leftOf(d);if(d.date>D)return 0;let r=d.cash;d.pays.forEach(p=>{if(p.s.date<=D)r-=p.amt;});if(Math.abs(r)<=(st.set.tol??5)||(d.small&&Math.abs(r-d.rem)<1))r=0;return d.dir==='out'?r:-r;}
+function howPaid(d){return d.pays.map(p=>{const m=p.s.mv&&A.mvId.get(p.s.mv);return (m?m.acc+' ':WAY[p.s.kind]+' ')+fd(p.s.date);}).join(', ');}
+function stTag(d){
+  if(!d.total)return '<span class="tag">нулева</span>';
+  if(d.st==='paid'){const chk=d.pays.some(p=>p.s.auto&&p.s.conf<3);return '<span class="tag '+(chk?'w':'ok')+'">'+(chk?'? Платена, провери':'✓ Платена')+'</span>';}
+  if(d.total<0)return '<span class="tag">↺ Неизползвано КИ</span>';
+  const late=isLate(d);
+  if(d.st==='part')return '<span class="tag '+(late?'b':'w')+'">◐ Частично</span>'+(late?'<span class="sub red">просрочена '+lateDays(d)+' дни</span>':'');
+  return late?'<span class="tag b">! Просрочена '+lateDays(d)+' '+(lateDays(d)===1?'ден':'дни')+'</span>':'<span class="tag">○ Неплатена</span>';
+}
+
+// ── Таблица: подреждане, порции, сбор ──
+const TS={};
+function tbl(id,cols,rows,o={}){
+  const s=TS[id]||(TS[id]={k:o.sort||'',d:o.dir||1,n:o.step||150});const c=cols.find(c=>c.k===s.k);
+  let R=rows;if(c&&!o.fixed){const v=c.v||(r=>r[c.k]);R=rows.slice().sort((a,b)=>{const x=v(a),y=v(b);return (x<y?-1:x>y?1:0)*s.d;});}
+  const shown=R.slice(0,s.n);
+  if(!rows.length)return '<div class="wrap"><div class="empty">'+(o.empty||'Няма редове.')+'</div></div>';
+  return '<div class="wrap"><table class="'+(o.cls||'')+'"><thead><tr>'+cols.map(c=>'<th class="'+(c.num?'num':'')+'"'+(s.k===c.k&&!o.fixed?' aria-sort="'+(s.d>0?'ascending':'descending')+'"':'')+'>'+(c.v&&!o.fixed?'<button data-a="sort" data-t="'+id+'" data-k="'+c.k+'">'+c.t+(s.k===c.k?(s.d>0?' ↑':' ↓'):'')+'</button>':c.t)+'</th>').join('')+'</tr></thead><tbody>'
+    +shown.map(r=>'<tr class="'+(r._c||'')+'"'+(o.attr?' '+o.attr(r):'')+'>'+cols.map(c=>'<td class="'+(c.num?'num':'')+(c.nw?' nw':'')+'">'+c.h(r)+'</td>').join('')+'</tr>').join('')+'</tbody>'
+    +(o.foot?'<tfoot><tr>'+cols.map(c=>'<td class="'+(c.num?'num':'')+'">'+(o.foot[c.k]??'')+'</td>').join('')+'</tr></tfoot>':'')+'</table>'
+    +(R.length>s.n?'<div class="more noprint"><button class="btn" data-a="more" data-t="'+id+'">Покажи още ('+(R.length-s.n)+')</button></div>':'')+'</div>';
+}
+
+// ── Прозорци ──
+function dlg(html,sm){closeDlg();const d=document.createElement('dialog');d.className=sm?'sm':'';d.innerHTML='<div class="dlg"><button class="x" data-a="close" aria-label="Затвори">×</button>'+html+'</div>';document.body.append(d);d.addEventListener('close',()=>{d.remove();if(!$('dialog[open]'))dlgSave=null;});d.addEventListener('mousedown',e=>{if(e.target===d)d.dataset.bd='1';});d.addEventListener('mouseup',e=>{if(e.target===d&&d.dataset.bd)d.close();d.dataset.bd='';});d.showModal();return d;}
+function closeDlg(){$$('dialog').forEach(d=>d.close());$$('dialog').forEach(d=>d.remove());}
+let dlgSave=null;
+
+// ── Прозорец на показалеца за графиките ──
+document.addEventListener('pointermove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');let p=$('.tip');if(!t){p&&p.remove();return;}if(!p){p=document.createElement('div');p.className='tip';document.body.append(p);}p.textContent=t.dataset.tip;const w=p.offsetWidth;p.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX+14))+'px';p.style.top=(e.clientY+18+p.offsetHeight>innerHeight?e.clientY-p.offsetHeight-10:e.clientY+18)+'px';});
+
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+const hasX=()=>{if(window.XLSX)return true;toast('Модулът за Excel още не е зареден. Провери интернета и презареди страницата.');return false;};
+
+// ═══════════════════════════════════════════════════════════════════
+//  ИЗГЛЕДИ
+// ═══════════════════════════════════════════════════════════════════
+let view='home',V={inv:{},bank:{},par:{},rep:{}};
+const NAV=[['home','Табло'],['files','Качване'],0,['out','Издадени фактури'],['in','Получени фактури'],['bank','Банка'],['cash','В брой'],['partners','Партньори'],['reports','Справки'],0,['settings','Настройки']];
+function go(v,opt){view=v;if(opt)Object.assign(V,opt);closeDlg();render();scrollTo(0,0);try{history.replaceState(null,'','#'+v);}catch(e){}}
+function navHtml(){
+  const c={out:openDocs('out').filter(d=>d.total).length,in:openDocs('in').filter(d=>d.total).length,bank:toReview().length,cash:guessCash().length};
+  return '<div class="brand">Разплащания<small>'+esc(st.set.firm||'фактури и банка')+'</small></div>'+NAV.map(n=>!n?'<div class="nav-sep"></div>':'<button class="nav'+(view===n[0]||view==='partner'&&n[0]==='partners'?' on':'')+'" data-a="go" data-v="'+n[0]+'">'+n[1]+(c[n[0]]?'<b>'+c[n[0]]+'</b>':'')+'</button>').join('')+'<div class="nav-sep"></div><a class="nav" href="'+NAP_URL+'" target="_blank" rel="noopener">НАП Справка ↗</a><button class="nav arh" data-a="backup">Архив след работа'+(st.dirty?'<i title="Има промени след последния архив"></i>':'')+'</button><div class="saved" id="saved">'+esc(saveState)+'</div>';
+}
+function render(){
+  const sd=$('#side');sd.innerHTML=navHtml();if(sd.scrollWidth>sd.clientWidth+4){const n=$('.nav.on',sd);if(n)sd.scrollLeft=n.offsetLeft-90;}
+  const f={home:vHome,files:vFiles,out:()=>vInv('out'),in:()=>vInv('in'),bank:vBank,cash:vCash,partners:vPartners,partner:vPartner,reports:vReports,settings:vSettings}[view]||vHome;
+  const a=document.activeElement,fid=a&&a.id&&/^q-/.test(a.id)?a.id:'',pos=fid?a.selectionStart:0;
+  $('#main').innerHTML=f();
+  if(fid&&$('#'+fid)){const e=$('#'+fid);e.focus();try{e.setSelectionRange(pos,pos);}catch(x){}}
+  updBulk();
+}
+const head=(t,p,r)=>'<div class="head"><h1>'+t+'</h1>'+(r?'<div class="r">'+r+'</div>':'')+(p?'<p>'+p+'</p>':'')+'</div>';
+const toReview=()=>st.moves.filter(m=>m.st==='open'||m.st==='part'||m.st==='check');
+
+// покритие по месеци: за кои месеци има данни
+function coverage(){
+  const all=[...st.docs.map(d=>d.date),...st.moves.map(m=>m.date)].filter(Boolean).sort();if(!all.length)return null;
+  const accs=[...new Set(st.moves.map(m=>m.acc))].sort();const c={out:{},in:{}};accs.forEach(a=>c[a]={});
+  st.docs.forEach(d=>{const p=d.date.slice(0,7);c[d.dir][p]=(c[d.dir][p]||0)+1;});st.moves.forEach(m=>{const p=m.date.slice(0,7);c[m.acc][p]=(c[m.acc][p]||0)+1;});
+  const mv=st.moves.map(m=>m.date).sort();const from=(mv[0]||all[0]).slice(0,7),to=(mv[mv.length-1]||all[all.length-1]).slice(0,7);
+  const months=[];let p=from;while(p<=to&&months.length<36){months.push(p);const y=+p.slice(0,4),m=+p.slice(5,7);p=m===12?(y+1)+'-01':y+'-'+String(m+1).padStart(2,'0');}
+  return {c,months,accs};
+}
+function covHtml(){const k=coverage();if(!k)return '';const row=(t,o,f)=>'<tr><td>'+t+'</td>'+k.months.map(p=>o[p]?'<td>'+o[p]+'</td>':'<td class="no" title="Няма данни за '+mName(p)+'">'+(f?'няма':'0')+'</td>').join('')+'</tr>';
+  return '<div class="card"><h2>Какво е качено по месеци</h2><p>Брой записи. Където пише „няма“, засичането за този месец няма как да е пълно.</p><div class="wrap" style="margin-top:10px"><table class="cov"><thead><tr><th></th>'+k.months.map(p=>'<th>'+MS[+p.slice(5,7)-1]+' '+p.slice(2,4)+'</th>').join('')+'</tr></thead><tbody>'+row('Издадени фактури',k.c.out,1)+row('Получени фактури',k.c.in,1)+k.accs.map(a=>row(esc(a),k.c[a],1)).join('')+'</tbody></table></div></div>';}
+
+// ── Кой вероятно плаща в брой: фактури има, банкови следи няма ──
+let gcache=null,gst=null;
+function guessCash(){
+  if(gst===A)return gcache;const mv=st.moves.map(m=>m.date).sort();const lo=mv[0]||'',hi=E.dayAdd(mv[mv.length-1]||'',-21);const out=[];
+  if(lo)A.P.forEach(p=>{for(const dir of ['in','out']){const pf=p.pref[dir==='out'?'payOut':'payIn'];if(pf)continue;
+    const ds=p.docs.filter(d=>d.dir===dir&&d.left&&d.total>0&&!d.pays.length&&d.date>=lo&&d.date<=hi);if(!ds.length)continue;
+    const sg=dir==='out'?1:-1;if(p.moves.some(m=>Math.sign(m.amt)===sg&&m.cat!=='back'&&m.cat!=='cod')||p.docs.some(d=>d.dir===dir&&d.pays.some(x=>x.s.kind==='bank')))continue;
+    out.push({p,dir,n:ds.length,s:sum(ds,leftOf),max:Math.max(...ds.map(leftOf))});}});
+  out.sort((a,b)=>a.dir===b.dir?b.n-a.n||b.s-a.s:a.dir==='in'?-1:1);gst=A;return gcache=out;
+}
+
+// ── Близки имена: вероятно един и същ партньор ──
+let tcache=null,tst=null;
+const twinKey=(a,b)=>[E.nameKey(a),E.nameKey(b)].sort().join('|');
+function twins(){
+  if(tst===A)return tcache;const no=new Set(st.nots||[]),P=[...A.P.values()],W=P.filter(p=>p.docs.length),out=[];const bare=n=>E.toks(n).filter(t=>!/^B[AU]L?GARIA$/.test(t)).join('');const keys=p=>[...p.names.keys()].map(bare).filter(k=>k.length>=5);const KW=W.map(p=>[p,keys(p)]);
+  P.forEach(a=>{if(a.docs.length&&a.vin)return;const mv=a.moves.filter(m=>!m.cat&&!m.card);if(!a.docs.length&&!mv.length)return;const ka=keys(a);let best=null,bs=0;
+    KW.forEach(([b,kb])=>{if(b===a||no.has(twinKey(a.name,b.name)))return;for(const x of ka)for(const y of kb){const v=E.sim(x,y);if(v>bs){bs=v;best=b;}}});
+    if(best&&bs>=.68)out.push({a,b:best,v:bs,n:mv.length,s:sum(mv,m=>m.amt)});});
+  tst=A;return tcache=out.sort((x,y)=>y.v-x.v);
+}
+const twinCard=()=>{const T=twins();return T.length?'<div class="card"><h2>Вероятно е един и същ партньор</h2><p>Имената си приличат, но не напълно. Свържи ги само ако са едно и също лице.</p><div class="todo">'+T.slice(0,12).map(x=>'<div><span class="ic i">?</span><div>'+pLink(x.a)+' и '+pLink(x.b)+'<br><span>'+(x.n?pl(x.n,'движение','движения')+' без фактура, '+fm(x.s,true)+' €':pl(x.a.docs.length,'фактура','фактури'))+'</span></div><span class="acts"><button class="btn s p" data-a="twin" data-id="'+pId(x.a)+'" data-to="'+pId(x.b)+'">Същият е</button><button class="btn s" data-a="twinno" data-id="'+pId(x.a)+'" data-to="'+pId(x.b)+'">Различни са</button></span></div>').join('')+'</div></div>':'';};
+
+const BUCK=[['Още не е дошъл срокът',-1e9,0],['Просрочени до 30 дни',1,30],['31–60 дни',31,60],['61–90 дни',61,90],['Над 90 дни',91,1e9]];
+function buckets(dir){const b=BUCK.map(()=>({s:0,n:0}));openDocs(dir).filter(d=>d.total>0).forEach(d=>{const l=lateDays(d);const i=BUCK.findIndex(x=>l>=x[1]&&l<=x[2]);b[i].s+=leftOf(d);b[i].n++;});return b;}
+function agingCard(dir){const b=buckets(dir),mx=Math.max(1,...b.map(x=>x.s));
+  return '<div class="card"><h2>'+(dir==='out'?'Кога трябваше да ни платят':'Кога трябваше да платим')+'</h2><div class="bars">'+b.map((x,i)=>'<span class="k">'+BUCK[i][0]+'</span><span class="t" data-tip="'+BUCK[i][0]+'\n'+pl(x.n,'фактура','фактури')+', '+fm(x.s)+' €"><i style="width:'+(x.s/mx*100)+'%;background:var(--'+(dir==='out'?'in':'out')+')"></i></span><span class="n">'+fm(x.s)+'</span>').join('')+'</div></div>';}
+function topCard(dir){const m=[...A.P.values()].map(p=>({p,s:sum(p.docs.filter(d=>d.dir===dir),leftOf),n:p.docs.filter(d=>d.dir===dir&&d.left&&d.total>0).length})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
+  return '<div class="card"><h2>'+(dir==='out'?'Най-много ни дължат':'Най-много дължим')+'</h2>'+(m.length?'<div class="bars" style="grid-template-columns:minmax(0,1fr) auto auto">'+m.slice(0,8).map(x=>'<span>'+pLink(x.p)+'</span><span class="k">'+pl(x.n,'фактура','фактури')+'</span><span class="n">'+fm(x.s)+'</span>').join('')+'</div>'+(m.length>8?'<p class="sub" style="margin-top:10px"><button class="lnk" data-a="report" data-id="'+(dir==='out'?'bal_out':'bal_in')+'">Всички '+m.length+' партньори</button></p>':''):'<p>Няма неплатени фактури.</p>')+'</div>';}
+function flowChart(){
+  const by={};st.moves.forEach(m=>{if(m.cat==='own')return;const p=m.date.slice(0,7);by[p]=by[p]||{i:0,o:0};m.amt>0?by[p].i+=m.amt:by[p].o-=m.amt;});
+  const ps=Object.keys(by).sort().slice(-12);if(!ps.length)return '';const mx=Math.max(...ps.map(p=>Math.max(by[p].i,by[p].o)));
+  const step=[1,2,2.5,5,10].map(x=>x*10**Math.floor(Math.log10(mx/100)))   .find(x=>mx/100/x<=5)||mx/100;const top=Math.ceil(mx/100/step)*step*100;
+  const W=Math.max(420,Math.min(1300,(($('#main')||{}).clientWidth||1100)-100)),H=230,L=70,B=24,T=8,bw=(W-L)/ps.length,cw=Math.min(24,bw/2-4),y=v=>T+(H-T-B)*(1-v/top);
+  const bar=(x,v,c)=>{const h=H-B-y(v);if(h<1)return '';const r=Math.min(4,h);return '<path fill="var(--'+c+')" d="M'+x+' '+(H-B)+'V'+(y(v)+r)+'q0 -'+r+' '+r+' -'+r+'H'+(x+cw-r)+'q'+r+' 0 '+r+' '+r+'V'+(H-B)+'Z"/>';};
+  let g='';for(let v=0;v<=top+1;v+=step*100)g+='<line x1="'+L+'" x2="'+W+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line2)"/><text x="'+(L-8)+'" y="'+(y(v)+4)+'" text-anchor="end">'+String(Math.round(v/100)).replace(/\B(?=(\d{3})+$)/g,NB)+'</text>';
+  return '<div class="card"><h2>Пари по банка, по месеци</h2><p>В евро, без преводите между собствените сметки.</p><div class="legend"><span><i style="background:var(--in)"></i>Влезли</span><span><i style="background:var(--out)"></i>Излезли</span></div><svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Влезли и излезли пари по месеци">'+g+ps.map((p,i)=>{const x=L+i*bw+bw/2;return '<g data-tip="'+mName(p)+'\nВлезли: '+fm(by[p].i)+' €\nИзлезли: '+fm(by[p].o)+' €"><rect x="'+(L+i*bw)+'" y="0" width="'+bw+'" height="'+H+'" fill="transparent"/>'+bar(x-cw-1,by[p].i,'in')+bar(x+1,by[p].o,'out')+'<text x="'+x+'" y="'+(H-6)+'" text-anchor="middle">'+MS[+p.slice(5,7)-1]+'</text></g>';}).join('')+'</svg><p class="sub"><button class="lnk" data-a="report" data-id="flow">Същото като таблица</button></p></div>';
+}
+function missingRefs(){const r=[];st.moves.forEach(m=>{if(m.miss.length&&m.st!=='done'&&m.st!=='nodoc'&&!(m.S&&!m.S.auto))r.push(m);});return r;}
+function vHome(){
+  if(!st.docs.length&&!st.moves.length)return head('Добре дошъл','Качи файловете си наведнъж. Програмата сама познава кой какъв е, засича плащанията с фактурите и оставя само неплатените.')+firmCard()+dropHtml()+napCard()+helpFiles();
+  const ro=openDocs('out').filter(d=>d.total>0),ri=openDocs('in').filter(d=>d.total>0),lo=ro.filter(isLate),li=ri.filter(isLate);
+  const tile=(l,v,n,a,c)=>'<button class="tile" '+a+'><span class="l">'+(c?'<i style="background:var(--'+c+')"></i>':'')+l+'</span><div class="v">'+v+'</div><div class="n">'+n+'</div></button>';
+  const kn=dir=>{const k=openDocs(dir).filter(d=>d.total<0);return k.length?', намалени с '+pl(k.length,'неизползвано КИ','неизползвани КИ')+' за '+fm(-sum(k,leftOf))+' €':'';};
+  const T=[],add=(ic,c,t,s,b)=>T.push('<div><span class="ic '+c+'">'+ic+'</span><div><b>'+t+'</b><br><span>'+s+'</span></div>'+b+'</div>');
+  const cov=coverage(),chk=st.moves.filter(m=>m.st==='check'),mi=missingRefs(),mo=mi.filter(m=>m.amt>0),min=mi.filter(m=>m.amt<0),op=st.moves.filter(m=>(m.st==='open'||m.st==='part')&&!mi.includes(m)),dup=st.moves.filter(m=>m.flag==='dup'),g=guessCash(),nn=st.docs.filter(d=>d.dir==='out'&&!d.num).length;
+  const gap=dir=>cov?cov.months.filter(p=>!cov.c[dir][p]):[];const go_=gap('out'),gi=gap('in');
+  const mm=l=>l.length>4?l.length+' месеца':l.map(p=>MON[+p.slice(5,7)-1]).join(', ');
+  if(mo.length)add('!','b',pl(mo.length,'плащане от клиент сочи','плащания от клиенти сочат')+' фактури, които не са качени','Общо '+fm(sum(mo,m=>m.left||0))+' €.'+(go_.length?' Няма издадени фактури за: '+mm(go_)+'.':''),'<button class="btn s" data-a="go" data-v="files">Качи издадени</button>');
+  if(min.length)add('!','w',pl(min.length,'наше плащане сочи','наши плащания сочат')+' фактури, които не са качени','Често са чужди доставчици или последният месец. Общо '+fm(-sum(min,m=>m.left||0))+' €.','<button class="btn s" data-a="report" data-id="missing">Виж кои</button>');
+  if(nn)add('!','w',pl(nn,'издадена фактура е','издадени фактури са')+' без номер','Файлът е без колона за номер. Засичат се по клиент, сума и дата, но с номер става много по-сигурно.','<button class="btn s" data-a="go" data-v="files">Как да се оправи</button>');
+  if(chk.length)add('?','w',pl(chk.length,'разнасяне чака','разнасяния чакат')+' твоето потвърждение','Сумата или номерът съвпадат, но не напълно.','<button class="btn s" data-a="bankf" data-f="check">Прегледай</button>');
+  if(op.length)add('?','i',pl(op.length,'банково движение е','банкови движения са')+' без намерена фактура','Кажи за какво са. Програмата ще го запомни за следващия път.','<button class="btn s" data-a="bankf" data-f="open">Виж ги</button>');
+  if(g.length)add('?','i',pl(g.length,'партньор вероятно плаща','партньора вероятно се плащат')+' в брой','Имат фактури, но нито едно плащане по банка.','<button class="btn s" data-a="go" data-v="cash">Посочи ги</button>');
+  const tw=twins();if(tw.length)add('?','i',pl(tw.length,'име прилича','имена приличат')+' на вече познат партньор','Например '+esc(tw[0].a.name)+' и '+esc(tw[0].b.name)+'. Ако са едно и също, плащанията ще се свържат с фактурите.','<button class="btn s" data-a="go" data-v="partners">Провери ги</button>');
+  if(dup.length)add('!','b',pl(dup.length,'възможно двойно плащане','възможни двойни плащания'),'Същият номер и сума са платени повторно.','<button class="btn s" data-a="report" data-id="dup">Виж</button>');
+  if(napInfo.gone.length)add('!','w',pl(napInfo.gone.length,'фактура вече я няма','фактури вече ги няма')+' в НАП Справка','Реши дали да се махнат и тук.','<button class="btn s" data-a="go" data-v="files">Виж</button>');
+  if(st.dirty||!st.backupAt)add('i','i',st.backupAt?'Има промени след последния архив от '+fd(st.backupAt):'Още няма свален архив','Данните стоят само в този браузър. Свали архив, когато приключиш работа.','<button class="btn s" data-a="backup">Архив след работа</button>');
+  const done=st.docs.filter(d=>d.st==='paid'&&d.total).length;
+  return head('Табло','','<button class="btn p" data-a="go" data-v="files">Качи файлове</button>')+firmCard()
+    +'<div class="g4">'+tile('Имат да ни плащат',fm(sum(openDocs('out'),leftOf))+' €',pl(ro.length,'неплатена фактура','неплатени фактури')+kn('out'),'data-a="invf" data-dir="out" data-f="open"','in')
+    +tile('Имаме да плащаме',fm(sum(openDocs('in'),leftOf))+' €',pl(ri.length,'неплатена фактура','неплатени фактури')+kn('in'),'data-a="invf" data-dir="in" data-f="open"','out')
+    +tile('Просрочени към нас',fm(sum(lo,leftOf))+' €',pl(lo.length,'фактура','фактури')+', наши просрочени: '+fm(sum(li,leftOf))+' €','data-a="invf" data-dir="out" data-f="late"')
+    +tile('Разплатени',done+' от '+st.docs.filter(d=>d.total).length,'фактури, засечени с банката, в брой или с КИ','data-a="report" data-id="paid"')+'</div>'
+    +(T.length?'<div class="card"><h2>За внимание</h2><div class="todo">'+T.join('')+'</div></div>':'')
+    +'<div class="g2">'+agingCard('out')+agingCard('in')+'</div><div class="g2">'+topCard('out')+topCard('in')+'</div>'+flowChart();
+}
+
+// ── Фактури ──
+const sel=new Set();
+function invFilter(dir){const f=V.inv[dir]||(V.inv[dir]={f:'open',q:'',a:'',b:''});return f;}
+function invRows(dir){const f=invFilter(dir),q=E.fold(f.q),qn=E.digits(f.q),qa=E.cents(f.q);
+  return st.docs.filter(d=>d.dir===dir&&(!f.a||d.date>=f.a)&&(!f.b||d.date<=f.b)&&(!f.q||E.fold(d.name+' '+d.p.name+' '+d.note).includes(q)||(qn.length>=2&&(d.num+' '+d.numL+' '+d.vin).includes(qn))||(qa&&(Math.abs(d.total)===Math.abs(qa)||Math.abs(d.left)===Math.abs(qa)))));}
+const INVF={open:['Неплатени',d=>d.left!==0&&d.total!==0],late:['Просрочени',d=>isLate(d)],part:['Частично',d=>d.st==='part'],paid:['Платени',d=>d.st==='paid'&&d.total!==0],all:['Всички',()=>true]};
+function invCols(dir,noP){return [
+  {k:'c',t:'<input type="checkbox" data-a="selall" aria-label="Избери всички показани">',h:d=>'<input type="checkbox" data-sel="'+d.id+'"'+(sel.has(d.id)?' checked':'')+' aria-label="Избери фактурата">'},
+  {k:'date',t:'Дата',nw:1,v:d=>d.date,h:d=>fd(d.date)},
+  {k:'num',t:'Номер',v:d=>E.digits(d.num||d.numL).padStart(14,'0'),h:d=>'<button class="lnk" data-a="doc" data-id="'+d.id+'">'+(numOf(d)?esc(numOf(d)):'отвори')+'</button>'+(d.num?'':d.numL?' <span class="tag" title="Номерът е взет от банковото основание">от банката</span>':' <span class="mut">без номер</span>')+(d.type!=='Фактура'?' <span class="tag">'+esc(d.type)+'</span>':'')},
+  ...(noP?[]:[{k:'name',t:dir==='out'?'Клиент':'Доставчик',v:d=>E.nameKey(d.p.name),h:d=>pLink(d.p)}]),
+  {k:'total',t:'Сума',num:1,v:d=>d.total,h:d=>fm(d.total)},
+  {k:'left',t:'Остава',num:1,v:d=>leftOf(d),h:d=>d.left?'<b>'+fm(leftOf(d))+'</b>':'<span class="mut">0,00</span>'},
+  {k:'due',t:'Срок',nw:1,v:d=>d.due,h:d=>d.total>0?fd(d.due):''},
+  {k:'st',t:'Състояние',v:d=>d.st+(isLate(d)?lateDays(d):0),h:d=>stTag(d)+(d.pays.length?'<span class="sub" style="max-width:200px">'+esc(howPaid(d))+'</span>':'')},
+  {k:'x',t:'',h:d=>d.left&&d.total?'<div class="acts noprint"><button class="btn s" data-a="cash" data-ids="'+d.id+'">В брой</button><button class="btn s" data-a="findpay" data-id="'+d.id+'">Търси плащане</button></div>':''}
+];}
+function vInv(dir){
+  const f=invFilter(dir),R=invRows(dir),L=R.filter(INVF[f.f][1]);
+  return head(dir==='out'?'Издадени фактури':'Получени фактури','','<button class="btn" data-a="newdoc" data-dir="'+dir+'">Нова фактура</button><button class="btn" data-a="xinv" data-dir="'+dir+'">Свали в Excel</button>')
+    +'<div class="tools"><div class="chips">'+Object.entries(INVF).map(([k,x])=>'<button class="chip'+(f.f===k?' on':'')+'" data-a="invf" data-dir="'+dir+'" data-f="'+k+'">'+x[0]+'<b>'+R.filter(x[1]).length+'</b></button>').join('')+'</div>'
+    +'<input type="search" id="q-inv" placeholder="Име, номер, ЕИК или сума" value="'+esc(f.q)+'" data-c="invq" data-dir="'+dir+'" aria-label="Търсене">'
+    +'<span class="dr"><input type="date" value="'+f.a+'" data-c="inva" data-dir="'+dir+'" aria-label="От дата"><span class="mut">до</span><input type="date" value="'+f.b+'" data-c="invb" data-dir="'+dir+'" aria-label="До дата"></span></div>'
+    +tbl('inv'+dir,invCols(dir),L,{sort:'date',dir:-1,empty:st.docs.some(d=>d.dir===dir)?'Няма фактури за този избор.':'Още няма качени '+(dir==='out'?'издадени':'получени')+' фактури. <button class="lnk" data-a="go" data-v="files">Качи файл</button>',foot:{num:L.length+' бр.',total:fm(sum(L,d=>d.total)),left:fm(sum(L,leftOf))}})+'<div id="bulk"></div>';
+}
+function updBulk(){const b=$('#bulk');if(!b)return;[...sel].forEach(i=>{if(!A.byId.has(i))sel.delete(i);});const D=[...sel].map(i=>A.byId.get(i));if(!D.length){b.innerHTML='';return;}
+  b.innerHTML='<div class="bulk"><span>'+pl(D.length,'избрана','избрани')+', остават '+fm(sum(D,leftOf))+' €</span><button class="btn s" data-a="cash" data-ids="sel">Платени в брой…</button><button class="btn s" data-a="offset">Прихвани</button><button class="btn s" data-a="deldocs">Изтрий</button><button class="btn s" data-a="selclr">Откажи избора</button></div>';}
+
+// ── Банка ──
+const BF={todo:['За преглед',m=>m.st==='open'||m.st==='part'||m.st==='check'],check:['За потвърждение',m=>m.st==='check'],open:['Без намерена фактура',m=>(m.st==='open'||m.st==='part')&&!m.miss.length],miss:['Липсва фактурата',m=>(m.st==='open'||m.st==='part')&&m.miss.length>0],done:['Разнесени',m=>m.st==='done'],nodoc:['Не са по фактура',m=>m.st==='nodoc'],all:['Всички',()=>true]};
+function bankRows(){const f=V.bank;f.f=f.f||'todo';const q=E.fold(f.q||''),qn=E.digits(f.q),qa=E.cents(f.q);return st.moves.filter(m=>(!f.acc||m.acc===f.acc)&&(!f.s||Math.sign(m.amt)===+f.s)&&(!f.cat||m.cat===f.cat)&&(!f.a||m.date>=f.a)&&(!f.b||m.date<=f.b)&&(!f.q||E.fold(m.name+' '+m.reason).includes(q)||(qn.length>=3&&m.reason.includes(qn))||(qa&&Math.abs(m.amt)===Math.abs(qa))));}
+const settHtml=m=>m.S.items.map(i=>{const d=A.byId.get(i.doc);return '<button class="lnk" data-a="doc" data-id="'+d.id+'">'+(numOf(d)?'№ '+esc(numOf(d)):'Фактура от '+fd(d.date))+'</button> <span class="mut">'+fm(d.dir==='out'?i.amt:-i.amt)+'</span>';}).join('<br>');
+const bankCols=()=>[
+  {k:'date',t:'Дата',nw:1,v:m=>m.date,h:m=>fd(m.date)+'<span class="sub">'+esc(m.acc)+'</span>'},
+  {k:'name',t:'От / до и основание',v:m=>E.nameKey(m.name),h:m=>(m.name?m.pp&&m.pp.docs.length?pLink(m.pp):'<b>'+esc(m.name)+'</b>':'<span class="mut">Банката</span>')+'<span class="sub">'+esc(m.reason.replace(/<br\/?>/g,', '))+'</span>'},
+  {k:'amt',t:'Сума',num:1,v:m=>m.amt,h:m=>'<b class="'+(m.amt>0?'pos':'neg')+'">'+fm(m.amt,true)+'</b>'},
+  {k:'to',t:'Разнесено',v:m=>m.st+(m.cat||''),h:m=>(m.S?settHtml(m)+(m.S.auto?'<span class="sub">'+esc(m.S.why)+'</span>':'<span class="sub">потвърдено от теб</span>')+(m.left?'<span class="tag w">остава '+fm(Math.abs(m.left))+'</span> ':''):m.cat?'<span class="tag">'+esc(E.CATS[m.cat]||m.cat)+'</span>':'<span class="tag w">○ Няма фактура</span>')
+     +(m.miss.length&&m.st!=='nodoc'&&!(m.S&&!m.S.auto)?'<span class="sub">Липсва № '+esc(m.miss.slice(0,6).join(', '))+'</span>':'')+(m.flag==='dup'?' <span class="tag b">! Вече е платено</span>':'')+(m.pair?'<span class="sub">изравнено с обратния превод</span>':'')},
+  {k:'x',t:'',h:m=>'<div class="acts">'+(m.st==='check'?'<button class="btn s p" data-a="ok" data-id="'+m.id+'">Вярно е</button><button class="btn s" data-a="no" data-id="'+m.id+'">Не е</button>':'')+'<button class="btn s" data-a="alloc" data-id="'+m.id+'">'+(m.S?'Промени':m.cat?'Промени':'Разнеси')+'</button></div>'}
+];
+function vBank(){
+  const f=V.bank,R=bankRows(),L=R.filter(BF[f.f][1]);const accs=[...new Set(st.moves.map(m=>m.acc))].sort();const chk=L.filter(m=>m.st==='check').length;
+  return head('Банка','',(chk?'<button class="btn p" data-a="okall">Потвърди всички '+chk+' за потвърждение</button>':'')+'<button class="btn" data-a="xbank">Свали в Excel</button>')
+    +'<div class="tools"><div class="chips">'+Object.entries(BF).map(([k,x])=>'<button class="chip'+(f.f===k?' on':'')+'" data-a="bankf" data-f="'+k+'">'+x[0]+'<b>'+R.filter(x[1]).length+'</b></button>').join('')+'</div></div><div class="tools">'
+    +'<input type="search" id="q-bank" placeholder="Име, основание, номер или сума" value="'+esc(f.q||'')+'" data-c="bq" aria-label="Търсене">'
+    +'<select data-c="bacc" aria-label="Сметка"><option value="">Всички сметки</option>'+accs.map(a=>'<option'+(f.acc===a?' selected':'')+'>'+esc(a)+'</option>').join('')+'</select>'
+    +'<select data-c="bs" aria-label="Посока"><option value="">Влезли и излезли</option><option value="1"'+(f.s==='1'?' selected':'')+'>Само влезли</option><option value="-1"'+(f.s==='-1'?' selected':'')+'>Само излезли</option></select>'
+    +(f.f==='nodoc'?'<select data-c="bcat" aria-label="Вид"><option value="">Всички видове</option>'+Object.entries(E.CATS).map(([k,t])=>'<option value="'+k+'"'+(f.cat===k?' selected':'')+'>'+t+'</option>').join('')+'</select>':'')
+    +'<span class="dr"><input type="date" value="'+(f.a||'')+'" data-c="ba" aria-label="От дата"><span class="mut">до</span><input type="date" value="'+(f.b||'')+'" data-c="bb" aria-label="До дата"></span></div>'
+    +tbl('bank',bankCols(),L,{sort:'date',dir:-1,empty:st.moves.length?'Няма движения за този избор.':'Още няма качени банкови движения. <button class="lnk" data-a="go" data-v="files">Качи файл</button>',foot:{date:L.length+' бр.',amt:fm(sum(L,m=>m.amt))}});
+}
+
+// ── В брой ──
+function vCash(){
+  const g=guessCash(),gi=g.filter(x=>x.dir==='in'),go2=g.filter(x=>x.dir==='out');const rem=[];A.P.forEach(p=>{for(const dir of ['out','in']){const w=p.pref[dir==='out'?'payOut':'payIn'];if(w&&w!=='bank')rem.push({p,dir,w,ds:p.docs.filter(d=>d.dir===dir&&d.pays.some(x=>x.s.kind!=='bank'&&x.s.kind!=='offset'))});}});
+  const list=(L,dir)=>L.length?tbl('g'+dir,[
+    {k:'n',t:dir==='in'?'Доставчик':'Клиент',v:x=>E.nameKey(x.p.name),h:x=>pLink(x.p)},{k:'c',t:'Фактури',num:1,v:x=>x.n,h:x=>x.n},{k:'s',t:'Неплатени',num:1,v:x=>x.s,h:x=>fm(x.s)},
+    {k:'x',t:'Как се плаща?',h:x=>'<div class="acts">'+[['cash','Винаги в брой'],['card','Винаги с карта'],...(dir==='out'?[['cod','Наложен платеж']]:[]),['bank','По банка']].map(([w,t])=>'<button class="btn s" data-a="way" data-id="'+pId(x.p)+'" data-dir="'+dir+'" data-w="'+w+'">'+t+'</button>').join('')+'</div>'}],L,{step:40,sort:''}):'<p>Няма такива.</p>';
+  const lim=st.set.cashLimit,cs=cashItems(),over=cs.filter(x=>Math.abs(x.d.total)>=lim);
+  return head('Плащане в брой','Посочи веднъж как се плаща на даден партньор. Старите и новите му фактури ще се отбелязват сами, а ако дойде плащане по банка, то има предимство.')
+    +(over.length?'<div class="msg b"><b>'+pl(over.length,'фактура','фактури')+' за '+fm(lim)+' € или повече '+(over.length===1?'е отбелязана':'са отбелязани')+' в брой.</b> Законът за ограничаване на плащанията в брой изисква такива суми да минат по банка. '+over.slice(0,4).map(x=>'<button class="lnk" data-a="doc" data-id="'+x.d.id+'">'+esc(x.d.p.name)+', '+fm(x.d.total)+' €</button>').join('; ')+'</div>':'')
+    +(gi.length?'<div class="card"><h2>Доставчици, които вероятно плащаме в брой</h2><p>Имат фактури, но нито едно плащане по банка.</p><div class="tools" style="margin-top:10px"><button class="btn p" data-a="wayall" data-dir="in">Всичките '+gi.length+' са в брой</button></div>'+list(gi,'in')+'</div>':'')
+    +(go2.length?'<div class="card"><h2>Клиенти без плащане по банка</h2><p>Може да са платили в брой, с наложен платеж или още да дължат.</p><div style="margin-top:10px">'+list(go2,'out')+'</div></div>':'')
+    +'<div class="card"><h2>Запомнени</h2><p>За тези партньори програмата отбелязва плащането сама.</p><div style="margin-top:10px">'+tbl('rem',[{k:'n',t:'Партньор',v:x=>E.nameKey(x.p.name),h:x=>pLink(x.p)},{k:'d',t:'Посока',v:x=>x.dir,h:x=>x.dir==='out'?'клиент, плаща ни':'доставчик, плащаме му'},{k:'w',t:'Начин',v:x=>x.w,h:x=>'<span class="tag ok">'+WAY[x.w]+'</span>'+(x.p.pref[x.dir==='out'?'fromOut':'fromIn']?' <span class="mut">от '+fd(x.p.pref[x.dir==='out'?'fromOut':'fromIn'])+'</span>':'')},{k:'c',t:'Фактури',num:1,v:x=>x.ds.length,h:x=>x.ds.length},{k:'s',t:'Сума',num:1,v:x=>sum(x.ds,d=>d.total),h:x=>fm(sum(x.ds,d=>d.total))},{k:'x',t:'',h:x=>'<button class="btn s d" data-a="way" data-id="'+pId(x.p)+'" data-dir="'+x.dir+'" data-w="">Забрави</button>'}],rem,{empty:'Още няма. Натисни „В брой“ до фактура или избери от списъците горе.'})+'</div></div>'
+    +'<p class="sub"><button class="lnk" data-a="report" data-id="cash">Всички плащания в брой по дати</button></p>';
+}
+function cashItems(kind='cash'){const r=[];st.docs.forEach(d=>d.pays.forEach(p=>{if(p.s.kind===kind)r.push({d,date:p.s.date,amt:p.amt,s:p.s});}));return r.sort((a,b)=>a.date<b.date?1:-1);}
+
+// ── Партньори ──
+const pStat=p=>{const o=p.docs.filter(d=>d.dir==='out'),i=p.docs.filter(d=>d.dir==='in');return {p,no:o.length,so:sum(o,d=>d.total),ni:i.length,si:sum(i,d=>d.total),lo:sum(o,leftOf),li:sum(i,leftOf)};};
+const waySel=(p,dir)=>{const w=p.pref[dir==='out'?'payOut':'payIn']||'';return '<select data-c="way" data-id="'+pId(p)+'" data-dir="'+dir+'" aria-label="Как се плаща">'+[['','не е посочено'],['bank','по банка'],['cash','в брой'],['card','с карта'],...(dir==='out'?[['cod','наложен платеж']]:[])].map(([k,t])=>'<option value="'+k+'"'+(k===w?' selected':'')+'>'+t+'</option>').join('')+'</select>';};
+function vPartners(){
+  const f=V.par;f.f=f.f||'due';const q=E.fold(f.q||'');let L=[...A.P.values()].filter(p=>p.docs.length||f.f==='all').map(pStat);
+  if(f.q)L=L.filter(x=>[...x.p.names.keys()].some(n=>E.fold(n).includes(q))||(x.p.vin||'').includes(f.q.trim()));
+  if(f.f==='due')L=L.filter(x=>x.lo||x.li);if(f.f==='both')L=L.filter(x=>x.no&&x.ni);
+  return head('Партньори','Едно лице с всичките му изписвания и сметки. Програмата ги свързва по ЕИК, IBAN и име.')+(f.q?'':twinCard())
+    +'<div class="tools"><div class="chips">'+[['due','С неплатено'],['both','И клиент, и доставчик'],['docs','С фактури'],['all','Всички']].map(([k,t])=>'<button class="chip'+(f.f===k?' on':'')+'" data-a="parf" data-f="'+k+'">'+t+'</button>').join('')+'</div><input type="search" id="q-par" placeholder="Име или ЕИК" value="'+esc(f.q||'')+'" data-c="pq" aria-label="Търсене"></div>'
+    +tbl('par',[{k:'n',t:'Партньор',v:x=>E.nameKey(x.p.name),h:x=>pLink(x.p)+(x.p.vin?'<span class="sub">'+esc(x.p.vin)+'</span>':'')},{k:'no',t:'Издадени',num:1,v:x=>x.so,h:x=>x.no?fm(x.so)+'<span class="sub">'+x.no+' бр.</span>':''},{k:'lo',t:'Дължи ни',num:1,v:x=>x.lo,h:x=>x.lo?'<b>'+fm(x.lo)+'</b>':''},{k:'ni',t:'Получени',num:1,v:x=>x.si,h:x=>x.ni?fm(x.si)+'<span class="sub">'+x.ni+' бр.</span>':''},{k:'li',t:'Дължим',num:1,v:x=>x.li,h:x=>x.li?'<b>'+fm(x.li)+'</b>':''},{k:'net',t:'Нето',num:1,v:x=>x.lo-x.li,h:x=>x.lo||x.li?fm(x.lo-x.li,true):''},{k:'w',t:'Как се плаща',h:x=>(x.no?'<label class="wy"><span>плаща ни</span>'+waySel(x.p,'out')+'</label>':'')+(x.ni?'<label class="wy"><span>плащаме му</span>'+waySel(x.p,'in')+'</label>':'')}],L,{sort:'lo',dir:-1,foot:{n:L.length+' бр.',lo:fm(sum(L,x=>x.lo)),li:fm(sum(L,x=>x.li)),net:fm(sum(L,x=>x.lo-x.li),true)},empty:'Няма партньори за този избор.'});
+}
+const curP=()=>{let p=A.P.get(V.pid);if(!p&&V.pnode){for(const x of A.P.values())if(V.pnode.some(n=>x.nodes.has(n))){p=x;V.pid=x.id;break;}}return p;};
+function ledger(p){const r=[];p.docs.forEach(d=>{r.push({date:d.date,o:0,t:(d.dir==='out'?'Издадена ':'Получена ')+(d.type==='Фактура'?'фактура':d.type)+(numOf(d)?' № '+numOf(d):''),a:d.cash,d});d.pays.forEach(x=>{const m=x.s.mv&&A.mvId.get(x.s.mv);if(!m)r.push({date:x.s.date,o:1,t:'Плащане: '+WAY[x.s.kind]+(numOf(d)?' по № '+numOf(d):''),a:-x.amt,d});});});
+  p.moves.concat(st.moves.filter(m=>m.S&&m.p!==p&&m.S.items.some(i=>A.byId.get(i.doc).p===p))).forEach(m=>{if(m.cat==='cod'&&!m.S)return;r.push({date:m.date,o:1,t:m.acc+': '+(m.reason.replace(/<br\/?>/g,', ')||'без основание'),a:-m.amt,m});});
+  r.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.o-b.o);let s=0;r.forEach(x=>{s+=x.a;x.s=s;});return r;}
+function vPartner(){
+  const p=curP();if(!p)return head('Партньор')+'<p>Не е намерен. <button class="lnk" data-a="go" data-v="partners">Към списъка</button></p>';const s=pStat(p);const od=p.docs.filter(d=>d.left&&d.total),names=[...p.names.keys()];
+  const dirs=[s.no?'out':'',s.ni?'in':''].filter(Boolean);const T=ledger(p);
+  return head(esc(p.name),'','<button class="btn" data-a="go" data-v="partners">Всички партньори</button>'+(s.lo>0?'<button class="btn" data-a="remind">Копирай напомняне</button>':'')+(s.lo&&s.li?'<button class="btn" data-a="offp">Прихвани насрещните</button>':'')+'<button class="btn" data-a="xled">Извлечение в Excel</button>')
+    +'<div class="g2"><div class="card"><div class="kv"><dt>ЕИК</dt><dd>'+(esc(p.vin)||'—')+'</dd><dt>Изписвания</dt><dd>'+names.map(esc).join('<br>')+'</dd><dt>Сметки</dt><dd>'+([...p.ibans].map(esc).join('<br>')||'—')+'</dd></div><p style="margin-top:12px"><button class="btn s" data-a="merge">Това е същият като…</button></p></div>'
+    +'<div class="card">'+(s.no?'<div class="box" style="margin-bottom:10px"><b>Като клиент</b><br>Издадени '+fm(s.so)+' €, дължи ни <b>'+fm(s.lo)+' €</b><div class="tools" style="margin:8px 0 0"><span class="mut">Плаща ни</span>'+waySel(p,'out')+'<span class="mut">срок</span><input type="number" min="0" max="365" style="width:76px" value="'+(p.pref.termOut??'')+'" placeholder="'+st.set.termOut+'" data-c="term" data-dir="out" aria-label="Срок в дни"><span class="mut">дни</span></div></div>':'')
+    +(s.ni?'<div class="box"><b>Като доставчик</b><br>Получени '+fm(s.si)+' €, дължим <b>'+fm(s.li)+' €</b><div class="tools" style="margin:8px 0 0"><span class="mut">Плащаме му</span>'+waySel(p,'in')+'<span class="mut">срок</span><input type="number" min="0" max="365" style="width:76px" value="'+(p.pref.termIn??'')+'" placeholder="'+st.set.termIn+'" data-c="term" data-dir="in" aria-label="Срок в дни"><span class="mut">дни</span></div></div>':'')+(!dirs.length?'<p>Няма фактури, само банкови движения.</p>':'')+'</div></div>'
+    +(od.length?dirs.map(dir=>{const L=od.filter(d=>d.dir===dir);return L.length?'<h2 style="margin:6px 0 8px">'+(dir==='out'?'Неплатени от него':'Неплатени от нас')+'</h2>'+tbl('pinv'+dir,invCols(dir,1),L,{sort:'date',foot:{left:fm(sum(L,leftOf))}}):'';}).join('')+'<div id="bulk"></div>':'<div class="msg ok">Няма неплатени фактури.</div>')
+    +'<h2 style="margin:18px 0 8px">Извлечение</h2>'+tbl('led',[{k:'date',t:'Дата',nw:1,h:x=>fd(x.date)},{k:'t',t:'Документ или плащане',h:x=>x.d?'<button class="lnk" data-a="doc" data-id="'+x.d.id+'">'+esc(x.t)+'</button>':'<button class="lnk" data-a="alloc" data-id="'+x.m.id+'">'+esc(x.t)+'</button>'},{k:'a',t:'Той дължи (+) / ние дължим (−)',num:1,h:x=>fm(x.a,true)},{k:'s',t:'Салдо',num:1,h:x=>fm(x.s)}],T,{fixed:1,step:400});
+}
+
+// ── Настройки ──
+function vSettings(){const s=st.set;const F=(k,t,v,h)=>'<label>'+t+'<input type="text" value="'+esc(v)+'" data-c="set" data-k="'+k+'">'+(h?'<span>'+h+'</span>':'')+'</label>';
+  return head('Настройки')
+   +'<div class="card"><h2>Архив</h2><p>Всичко стои само в този браузър, на този компютър. Свалей архив, когато приключиш работа. В него са двете програми, „Разплащания“ и НАП Справка. На друг компютър го върни оттук и избери „Събери“.</p><div class="tools" style="margin:12px 0 0"><button class="btn p" data-a="backup">Архив след работа</button><label class="btn" style="position:relative">Върни от архив<input type="file" accept=".json" data-c="restore" style="position:absolute;inset:0;opacity:0;width:100%"></label><span class="mut">'+(st.backupAt?'Последен архив: '+fd(st.backupAt):'Още няма свален архив')+'</span></div></div>'
+   +'<div class="card"><h2>Фирма и срокове</h2><div class="form" style="margin-top:10px">'+F('firm','Име на фирмата',s.firm)+'<label class="w2">Как се изписва фирмата в банката (със запетая)<input type="text" value="'+esc(s.own.join(', '))+'" data-c="set" data-k="own"><span>По това се познават преводите между собствени сметки.</span></label>'
+   +F('termOut','Срок за плащане от клиенти, дни',s.termOut,'Ако във фактурата няма падеж.')+F('termIn','Наш срок към доставчици, дни',s.termIn)+F('cashLimit','Праг за плащане в брой, €',fm(s.cashLimit),'10 000 лв. = 5 112,92 €. От 01.01.2027 г. е 5 113 €.')
+   +F('diff','Допустима разлика при съвпаднал номер, €',fm(s.diff),'До толкова фактурата се смята за платена (най-много 2% от сумата).')+'</div></div>'
+   +'<div class="card"><h2>Запомнени правила за движения без фактура</h2><div style="margin-top:10px">'+tbl('rules',[{k:'n',t:'Когато',h:r=>(r.name?'от/към '+esc(r.name):'')+(r.text?'основанието съдържа „'+esc(r.text)+'“':'')+(r.sign?(r.sign>0?', влезли':', излезли'):'')},{k:'c',t:'Вид',h:r=>esc(E.CATS[r.cat]||'')},{k:'x',t:'',h:r=>'<button class="btn s d" data-a="delrule" data-i="'+st.rules.indexOf(r)+'">Махни</button>'}],st.rules,{fixed:1,empty:'Още няма. Появяват се, когато в „Банка“ посочиш вид и отбележиш „Винаги“.'})+'</div></div>'
+   +(st.merges.length?'<div class="card"><h2>Свързани на ръка имена</h2><div style="margin-top:10px">'+tbl('mrg',[{k:'a',t:'Това',h:r=>esc(r[2]||r[0])},{k:'b',t:'е същото като',h:r=>esc(r[3]||r[1])},{k:'x',t:'',h:r=>'<button class="btn s d" data-a="delmerge" data-i="'+st.merges.indexOf(r)+'">Раздели</button>'}],st.merges,{fixed:1})+'</div></div>':'')
+   +'<div class="card"><h2>Изчистване</h2><p>Премахва всички фактури, движения и запомнени неща в „Разплащания“. НАП Справка не се пипа и въведеното там ще влезе отново. Преди това се сваля архив без парола.</p><p style="margin-top:12px"><button class="btn d" data-a="wipe">Изчисти всичко</button></p></div>';
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  СПРАВКИ — видове колони: m сума, d дата, i брой, t текст, p партньор, n документ
+// ═══════════════════════════════════════════════════════════════════
+const inP=(d,o)=>(!o.a||d>=o.a)&&(!o.b||d<=o.b);
+const byP=(l,f)=>{const m=new Map();l.forEach(x=>{const k=f(x);if(!m.has(k))m.set(k,[]);m.get(k).push(x);});return m;};
+const monthsOf=l=>[...new Set(l.map(d=>d.slice(0,7)))].sort();
+const mShort=p=>MS[+p.slice(5,7)-1]+' '+p.slice(0,4);
+function rOpen(dir){return o=>{const D=o.d||'';const L=st.docs.filter(d=>d.dir===dir).map(d=>({d,l:asof(d,D)})).filter(x=>x.l);const G=[...byP(L,x=>x.d.p)].map(([p,v])=>({p,v:v.sort((a,b)=>a.d.date<b.d.date?-1:1),s:sum(v,x=>x.l)})).sort((a,b)=>b.s-a.s);const t=D||today();
+  const rows=[];G.forEach(g=>{rows.push({k:'grp',c:[g.p,null,'','','',g.s,'']});g.v.forEach(x=>{const l=E.dayN(t)-E.dayN(x.d.due);rows.push({c:['',x.d,x.d.date,x.d.total>0?x.d.due:'',x.d.total,x.l,x.d.total>0&&l>0?l:'']});});});
+  return {cols:[[dir==='out'?'Клиент':'Доставчик','p'],['Документ','n'],['Дата','d'],['Срок','d'],['Сума','m'],['Остава','m'],['Просрочие, дни','i']],rows,foot:[G.length+' партньори','','','',sum(L,x=>x.d.total),sum(L,x=>x.l),'']};};}
+function rAging(dir){return o=>{const D=o.d||today();const L=st.docs.filter(d=>d.dir===dir).map(d=>({d,l:asof(d,o.d)})).filter(x=>x.l);const ki=x=>x.d.total<0;
+  const rows=[...byP(L,x=>x.d.p)].map(([p,v])=>{const b=[0,0,0,0,0],c=sum(v.filter(ki),x=>x.l);v.filter(x=>!ki(x)).forEach(x=>{const l=E.dayN(D)-E.dayN(x.d.due);b[BUCK.findIndex(q=>l>=q[1]&&l<=q[2])]+=x.l;});return {c:[p,...b,c,sum(v,x=>x.l)]};}).sort((a,b)=>b.c[7]-a.c[7]);
+  return {cols:[[dir==='out'?'Клиент':'Доставчик','p'],['Без просрочие','m'],['1–30 дни','m'],['31–60 дни','m'],['61–90 дни','m'],['Над 90 дни','m'],['Кредитни известия','m'],['Общо','m']],rows,foot:['Общо',...[1,2,3,4,5,6,7].map(i=>sum(rows,r=>r.c[i]))]};};}
+function rTurn(dir){return o=>{const L=st.docs.filter(d=>d.dir===dir&&inP(d.date,o)),M=monthsOf(L.map(d=>d.date));const rows=[...byP(L,d=>d.p)].map(([p,v])=>({c:[p,v.length,...M.map(m=>sum(v.filter(d=>d.date.startsWith(m)),d=>d.total)),sum(v,d=>d.total)]})).sort((a,b)=>b.c[b.c.length-1]-a.c[a.c.length-1]);
+  return {cols:[[dir==='out'?'Клиент':'Доставчик','p'],['Фактури','i'],...M.map(m=>[mShort(m),'m']),['Общо','m']],rows,foot:['Общо',L.length,...M.map((m,i)=>sum(rows,r=>r.c[i+2])),sum(L,d=>d.total)]};};}
+function rBal(only){return o=>{const rows=[...A.P.values()].map(p=>{const a=sum(p.docs.filter(d=>d.dir==='out'),d=>asof(d,o.d)),b=sum(p.docs.filter(d=>d.dir==='in'),d=>asof(d,o.d));return {c:[p,p.vin||'',a,b,a-b]};}).filter(r=>only==='out'?r.c[2]:only==='in'?r.c[3]:r.c[2]||r.c[3]).sort((x,y)=>only==='in'?y.c[3]-x.c[3]:only==='out'?y.c[2]-x.c[2]:Math.abs(y.c[4])-Math.abs(x.c[4]));
+  return {cols:[['Партньор','p'],['ЕИК','t'],['Дължи ни','m'],['Дължим му','m'],['Нето','m']],rows,foot:['Общо','',sum(rows,r=>r.c[2]),sum(rows,r=>r.c[3]),sum(rows,r=>r.c[4])]};};}
+const REP=[
+ ['Неплатено'],
+ {id:'open_out',t:'Кой ни дължи',d:'Неплатени издадени фактури по клиенти',asof:1,f:rOpen('out')},
+ {id:'open_in',t:'На кого дължим',d:'Неплатени получени фактури по доставчици',asof:1,f:rOpen('in')},
+ {id:'aging_out',t:'Просрочия на клиенти',d:'Колко отдавна трябваше да платят',asof:1,f:rAging('out')},
+ {id:'aging_in',t:'Наши просрочия',d:'Колко отдавна трябваше да платим',asof:1,f:rAging('in')},
+ {id:'bal',t:'Салда по партньори',d:'Дължи ни, дължим му и разликата',asof:1,f:rBal()},
+ {id:'due',t:'Предстоящи плащания',d:'Какво пада по седмици, в двете посоки',f:()=>{const T=today(),L=st.docs.filter(d=>d.left&&d.total>0).sort((a,b)=>a.due<b.due?-1:1);const B=[['Просрочени',-1e9,-1],['До 7 дни',0,7],['8–14 дни',8,14],['15–30 дни',15,30],['По-късно',31,1e9]];const rows=[];B.forEach(b=>{const v=L.filter(d=>{const x=E.dayN(d.due)-E.dayN(T);return x>=b[1]&&x<=b[2];});if(!v.length)return;const i=v.filter(d=>d.dir==='out'),u=v.filter(d=>d.dir==='in');rows.push({k:'grp',c:[b[0],'',null,'',sum(i,leftOf),sum(u,leftOf)]});if(b[0]!=='Просрочени')v.forEach(d=>rows.push({c:['',d.p,d,d.due,d.dir==='out'?leftOf(d):'',d.dir==='in'?leftOf(d):'']}));});
+   return {cols:[['Кога','t'],['Партньор','p'],['Документ','n'],['Срок','d'],['Ще получим','m'],['Ще платим','m']],rows,foot:['Общо','','','',sum(L.filter(d=>d.dir==='out'),leftOf),sum(L.filter(d=>d.dir==='in'),leftOf)],note:'Просрочените са само като обща сума. Поотделно са в „Кой ни дължи“ и „На кого дължим“.'};}},
+ {id:'part',t:'Частично платени',d:'Платена е само част от сумата',f:o=>{const L=st.docs.filter(d=>d.st==='part'&&inP(d.date,o));return {cols:[['Партньор','p'],['Посока','t'],['Документ','n'],['Дата','d'],['Сума','m'],['Платено','m'],['Остава','m'],['Как','t']],rows:L.map(d=>({c:[d.p,d.dir==='out'?'клиент':'доставчик',d,d.date,d.total,d.total-leftOf(d),leftOf(d),howPaid(d)]})),foot:['Общо','','','',sum(L,d=>d.total),sum(L,d=>d.total-leftOf(d)),sum(L,leftOf),'']};}},
+ {id:'ki',t:'Неизползвани кредитни известия',d:'КИ, които още не са приспаднати',f:()=>{const L=st.docs.filter(d=>d.total<0&&d.left);return {cols:[['Партньор','p'],['Посока','t'],['Документ','n'],['Дата','d'],['Сума','m'],['Остава','m']],rows:L.map(d=>({c:[d.p,d.dir==='out'?'издадено от нас':'получено',d,d.date,d.total,leftOf(d)]})),foot:['Общо','','','',sum(L,d=>d.total),sum(L,leftOf)]};}},
+ ['Платено'],
+ {id:'paid',t:'Платени фактури',d:'Кога и как е платена всяка',per:1,f:o=>{const L=st.docs.filter(d=>d.st==='paid'&&d.total&&inP(d.date,o)).sort((a,b)=>a.date<b.date?1:-1);return {cols:[['Партньор','p'],['Посока','t'],['Документ','n'],['Дата','d'],['Сума','m'],['Платена','t'],['Засечена по','t']],rows:L.map(d=>({c:[d.p,d.dir==='out'?'клиент':'доставчик',d,d.date,d.total,howPaid(d),[...new Set(d.pays.map(x=>x.s.auto?x.s.why:'потвърдено'))].join(', ')]})),foot:[L.length+' бр.','','','','','от клиенти '+fm(sum(L.filter(d=>d.dir==='out'),d=>d.total))+', към доставчици '+fm(sum(L.filter(d=>d.dir==='in'),d=>d.total)),'']};}},
+ {id:'cash',t:'Плащания в брой',d:'Всички приходи и разходи в брой, с проверка на прага',per:1,f:o=>{const L=cashItems().filter(x=>inP(x.date,o)),lim=st.set.cashLimit;return {cols:[['Дата','d'],['Партньор','p'],['Документ','n'],['Приход','m'],['Разход','m'],['Откъде','t'],['Проверка','t']],rows:L.map(x=>({c:[x.date,x.d.p,x.d,x.amt>0?x.amt:'',x.amt<0?-x.amt:'',x.s.auto?x.s.why:'отбелязано от теб',Math.abs(x.d.total)>=lim?'над прага за плащане в брой':'']})),foot:['Общо','','',sum(L.filter(x=>x.amt>0),x=>x.amt),-sum(L.filter(x=>x.amt<0),x=>x.amt),'','']};}},
+ {id:'cashm',t:'Каса по месеци',d:'Обща сума в брой за всеки месец',per:1,f:o=>{const L=cashItems().filter(x=>inP(x.date,o)),M=monthsOf(L.map(x=>x.date));let s=0;return {cols:[['Месец','t'],['Приход в брой','m'],['Разход в брой','m'],['Разлика','m'],['С натрупване','m']],rows:M.map(m=>{const v=L.filter(x=>x.date.startsWith(m)),i=sum(v.filter(x=>x.amt>0),x=>x.amt),u=-sum(v.filter(x=>x.amt<0),x=>x.amt);s+=i-u;return {c:[mName(m),i,u,i-u,s]};}),foot:['Общо',sum(L.filter(x=>x.amt>0),x=>x.amt),-sum(L.filter(x=>x.amt<0),x=>x.amt),sum(L,x=>x.amt),''],fixed:1};}},
+ {id:'days',t:'За колко дни ни плащат',d:'Средно и най-дълго по клиенти',per:1,f:o=>{const R=[];A.P.forEach(p=>{const v=[];p.docs.filter(d=>d.dir==='out'&&d.total>0&&d.st==='paid'&&inP(d.date,o)).forEach(d=>{const b=d.pays.filter(x=>x.s.kind==='bank');if(b.length)v.push({n:Math.max(0,...b.map(x=>E.dayN(x.s.date)-E.dayN(d.date))),a:d.total});});if(v.length)R.push({c:[p,v.length,sum(v,x=>x.a),Math.round(sum(v,x=>x.n*x.a)/Math.max(1,sum(v,x=>x.a))),Math.max(...v.map(x=>x.n))]});});R.sort((a,b)=>b.c[3]-a.c[3]);return {cols:[['Клиент','p'],['Платени фактури','i'],['Сума','m'],['Средно дни','i'],['Най-дълго, дни','i']],rows:R,note:'Средното е претеглено по суми и само за платените по банка.'};}},
+ {id:'offs',t:'Прихващания',d:'Фактури, закрити с КИ или с насрещни фактури',per:1,f:o=>{const L=cashItems('offset').filter(x=>inP(x.date,o));return {cols:[['Дата','d'],['Партньор','p'],['Документ','n'],['Прихваната сума','m'],['Основание','t']],rows:L.map(x=>({c:[x.date,x.d.p,x.d,x.d.dir==='out'?x.amt:-x.amt,x.s.auto?x.s.why:x.s.why||'от теб']}))};}},
+ {id:'small',t:'Малки разлики',d:'Приети за платени с разлика до допустимата',f:()=>{const L=st.docs.filter(d=>d.small);return {cols:[['Партньор','p'],['Посока','t'],['Документ','n'],['Дата','d'],['Сума','m'],['Платено','m'],['Разлика','m']],rows:L.map(d=>{const r=d.dir==='out'?d.rem:-d.rem;return {c:[d.p,d.dir==='out'?'клиент':'доставчик',d,d.date,d.total,d.total-r,r]};}),foot:['Общо','','','','','',sum(L,d=>d.dir==='out'?d.rem:-d.rem)]};}},
+ ['Банка'],
+ {id:'missing',t:'Липсващи фактури',d:'Платени по банка, но не са качени',per:1,f:o=>{const R=[];missingRefs().filter(m=>inP(m.date,o)).forEach(m=>m.miss.forEach((n,i)=>R.push({m,c:[m.amt>0?'издадена от нас':'от доставчик',n,m.pp,m.date,m.miss.length===1&&!m.S?Math.abs(m.amt):'',i?'':Math.abs(m.left),m.reason]})));return {cols:[['Вид','t'],['Цитиран номер','t'],['Партньор','p'],['Платена на','d'],['Сума (ако е една)','m'],['Неразнесено от плащането','m'],['Основание','t']],rows:R,foot:[R.length+' бр.','','','','',sum(R,r=>r.c[5]||0),'']};}},
+ {id:'nodoc',t:'Плащания без намерена фактура',d:'Банкови движения, за които няма обяснение',per:1,f:o=>{const L=st.moves.filter(m=>(m.st==='open'||m.st==='part')&&!m.miss.length&&inP(m.date,o)).sort((a,b)=>a.date<b.date?1:-1);return {cols:[['Дата','d'],['Сметка','t'],['Партньор','p'],['Влезли','m'],['Излезли','m'],['Неразнесено','m'],['Основание','t']],rows:L.map(m=>({m,c:[m.date,m.acc,m.pp,m.amt>0?m.amt:'',m.amt<0?-m.amt:'',Math.abs(m.left),m.reason.replace(/<br\/?>/g,', ')]})),foot:['Общо','','',sum(L.filter(m=>m.amt>0),m=>m.amt),-sum(L.filter(m=>m.amt<0),m=>m.amt),sum(L,m=>Math.abs(m.left)),'']};}},
+ {id:'dup',t:'Двойни и надплатени',d:'Платено повторно или повече от фактурата',f:()=>{const L=st.moves.filter(m=>m.flag||(m.S&&m.left&&!m.miss.length));return {cols:[['Дата','d'],['Партньор','p'],['Сума','m'],['В повече','m'],['Какво е','t'],['Основание','t']],rows:L.map(m=>{const q=m.dupOf&&A.mvId.get(m.dupOf);return {m,c:[m.date,m.pp,m.amt,Math.abs(m.left||(m.S?0:m.amt)),m.flag==='dup'?(q?'същото е платено и на '+fd(q.date):'фактурата вече е платена'):'платено повече или аванс',m.reason]};})};}},
+ {id:'cat',t:'Движения по вид и месец',d:'Заплати, данъци, такси, куриери и останалите',per:1,f:o=>{const L=st.moves.filter(m=>inP(m.date,o)),M=monthsOf(L.map(m=>m.date));const k=m=>m.S?(m.amt>0?'Плащания от клиенти по фактури':'Плащания към доставчици по фактури'):m.cat?E.CATS[m.cat]:m.amt>0?'Влезли, без намерена фактура':'Излезли, без намерена фактура';const rows=[...byP(L,k)].map(([t,v])=>({c:[t,v.length,...M.map(x=>sum(v.filter(m=>m.date.startsWith(x)),m=>m.amt)),sum(v,m=>m.amt)]})).sort((a,b)=>b.c[b.c.length-1]-a.c[a.c.length-1]);return {cols:[['Вид','t'],['Брой','i'],...M.map(x=>[mShort(x),'m']),['Общо','m']],rows,foot:['Общо',L.length,...M.map((x,i)=>sum(rows,r=>r.c[i+2])),sum(L,m=>m.amt)]};}},
+ {id:'flow',t:'Пари по банка по месеци',d:'Влезли и излезли по сметки',per:1,f:o=>{const L=st.moves.filter(m=>m.cat!=='own'&&inP(m.date,o)),M=monthsOf(L.map(m=>m.date)),Ac=[...new Set(L.map(m=>m.acc))].sort();const g=(x,a,s)=>sum(L.filter(m=>m.date.startsWith(x)&&(!a||m.acc===a)&&Math.sign(m.amt)===s),m=>m.amt);const rows=M.map(x=>({c:[mName(x),...Ac.flatMap(a=>[g(x,a,1),g(x,a,-1)]),g(x,'',1),g(x,'',-1),g(x,'',1)+g(x,'',-1)]}));return {cols:[['Месец','t'],...Ac.flatMap(a=>[[a+' влезли','m'],[a+' излезли','m']]),['Всичко влезли','m'],['Всичко излезли','m'],['Разлика','m']],rows,foot:['Общо',...rows[0]?rows[0].c.slice(1).map((_,i)=>sum(rows,r=>r.c[i+1])):[]],fixed:1,note:'Без преводите между собствените сметки.'};}},
+ {id:'cod',t:'Наложени платежи',d:'Какво са превели куриерите по месеци',per:1,f:o=>{const L=st.moves.filter(m=>m.cat==='cod'&&inP(m.date,o)),C=cashItems('cod').filter(x=>inP(x.date,o)),M=monthsOf([...L.map(m=>m.date),...C.map(x=>x.date)]);const rows=[...byP(L,m=>m.pp)].map(([p,v])=>({c:[p,v.length,...M.map(x=>sum(v.filter(m=>m.date.startsWith(x)),m=>m.amt)),sum(v,m=>m.amt)]})).sort((a,b)=>b.c[b.c.length-1]-a.c[a.c.length-1]);if(C.length)rows.push({k:'sum',c:['Фактури, отбелязани с наложен платеж',C.length,...M.map(x=>sum(C.filter(q=>q.date.startsWith(x)),q=>q.amt)),sum(C,q=>q.amt)]});return {cols:[['Куриер','p'],['Преводи','i'],...M.map(x=>[mShort(x),'m']),['Общо','m']],rows,fixed:1};}},
+ ['Обороти'],
+ {id:'month',t:'Фактури и ДДС по месеци',d:'Основа, ДДС, общо и неплатено',per:1,f:o=>{const L=st.docs.filter(d=>inP(d.date,o)),M=monthsOf(L.map(d=>d.date));const rows=M.map(x=>{const v=L.filter(d=>d.date.startsWith(x)),u=v.filter(d=>d.dir==='out'),i=v.filter(d=>d.dir==='in');return {c:[mName(x),sum(u,d=>d.net),sum(u,d=>d.vat),sum(u,d=>d.total),sum(u,leftOf),sum(i,d=>d.net),sum(i,d=>d.vat),sum(i,d=>d.total),sum(i,leftOf),sum(u,d=>d.vat)-sum(i,d=>d.vat)]};});return {cols:[['Месец','t'],['Издадени: основа','m'],['ДДС','m'],['Общо','m'],['Неплатени','m'],['Получени: основа','m'],['ДДС','m'],['Общо','m'],['Неплатени','m'],['ДДС разлика','m']],rows,fixed:1,foot:['Общо',...[1,2,3,4,5,6,7,8,9].map(i=>sum(rows,r=>r.c[i]))],note:'По дата на фактурата. Служи за ориентир и не замества дневниците за НАП.'};}},
+ {id:'turn_out',t:'Оборот по клиенти',d:'Издадени фактури по клиент и месец',per:1,f:rTurn('out')},
+ {id:'turn_in',t:'Оборот по доставчици',d:'Получени фактури по доставчик и месец',per:1,f:rTurn('in')},
+ {id:'bal_out',hid:1,t:'Клиенти, които ни дължат',d:'',asof:1,f:rBal('out')},{id:'bal_in',hid:1,t:'Доставчици, на които дължим',d:'',asof:1,f:rBal('in')}
+];
+const repBy=id=>id?REP.find(r=>r.id===id):undefined;
+const plain=(v,t)=>v===null||v===undefined||v===''?'':t==='p'?(v.name??v):t==='n'?(numOf(v)||'без номер')+(v.type&&v.type!=='Фактура'?' ('+v.type+')':''):v;
+function vReports(){
+  const R=repBy(V.rep.id);
+  if(!R)return head('Справки','Всяка справка се сваля в Excel и се печата или записва като PDF.','<button class="btn p" data-a="xall">Свали всички в един Excel</button>')+REP.map((r,i)=>Array.isArray(r)?(i?'</div>':'')+'<h2 style="font-size:16px">'+r[0]+'</h2><div class="reps">':r.hid?'':'<button class="rep" data-a="report" data-id="'+r.id+'"><b>'+r.t+'</b><span>'+r.d+'</span></button>').join('')+'</div>';
+  const o=V.rep,x=R.f(o);const cell=(v,t,r)=>{if(v===null||v===undefined||v==='')return '';if(t==='m')return typeof v==='number'?fm(v):esc(v);if(t==='d')return fd(v);if(t==='p')return v.id?pLink(v):esc(v);if(t==='n')return v.id?'<button class="lnk" data-a="doc" data-id="'+v.id+'">'+esc(plain(v,'n'))+'</button>':esc(v);return esc(String(v).slice(0,220));};
+  const srt=(v,t)=>v===null||v===undefined||v===''?(t==='m'||t==='i'?-1e15:''):t==='p'?E.nameKey(v.name??v):t==='n'?E.digits(numOf(v)).padStart(14,'0'):v;
+  const hasG=x.fixed||x.rows.some(r=>r.k);
+  const cols=x.cols.map(([t,ty],i)=>({k:'c'+i,t:esc(t),num:ty==='m'||ty==='i',nw:ty==='d',v:r=>srt(r.c[i],ty),h:r=>cell(r.c[i],ty,r)+(i===0&&r.m?' <button class="lnk noprint" data-a="alloc" data-id="'+r.m.id+'">разнеси</button>':'')}));
+  x.rows.forEach(r=>r._c=r.k||'');const foot=x.foot&&x.rows.length?Object.fromEntries(x.foot.map((v,i)=>['c'+i,cell(v,x.cols[i][1]==='p'||x.cols[i][1]==='n'||x.cols[i][1]==='d'?'t':x.cols[i][1])])):null;
+  const pt=R.per?(o.a||o.b?'Период: '+(fd(o.a)||'от началото')+' – '+(fd(o.b)||'до днес'):'Целият период'):R.asof?'Към '+fd(o.d||today()):'Към '+fd(today());
+  return head(R.t,pt+'. Сумите са в евро.'+(x.note?' '+x.note:''),'<button class="btn" data-a="report" data-id="">Всички справки</button><button class="btn" data-a="print">Печат или PDF</button><button class="btn p" data-a="xrep">Свали в Excel</button>')
+    +(R.per?'<div class="tools"><div class="chips">'+perChips()+'</div><span class="dr"><input type="date" value="'+(o.a||'')+'" data-c="ra" aria-label="От дата"><span class="mut">до</span><input type="date" value="'+(o.b||'')+'" data-c="rb" aria-label="До дата"></span></div>':R.asof?'<div class="tools"><label class="mut">Салдо към <input type="date" value="'+(o.d||today())+'" data-c="rd"></label></div>':'')
+    +tbl('rep_'+R.id,cols,x.rows,{fixed:hasG,step:500,foot,empty:'Няма данни за тази справка.'});
+}
+function perChips(){const y=+today().slice(0,4),o=V.rep;const q=Math.floor((+today().slice(5,7)-1)/3);const e=(y,m)=>new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);const P=[['Всичко','',''],[y+' г.',y+'-01-01',y+'-12-31'],[(y-1)+' г.',(y-1)+'-01-01',(y-1)+'-12-31'],['Тримесечие',y+'-'+String(q*3+1).padStart(2,'0')+'-01',e(y,q*3+3)],['Този месец',today().slice(0,7)+'-01',e(y,+today().slice(5,7))]];return P.map(p=>'<button class="chip'+((o.a||'')===p[1]&&(o.b||'')===p[2]?' on':'')+'" data-a="per" data-from="'+p[1]+'" data-to="'+p[2]+'">'+p[0]+'</button>').join('');}
+
+// ── Excel ──
+const firmP=()=>st.set.firm?st.set.firm+' · ':'';
+function sheet(title,cols,rows,foot,sub){
+  const val=(v,t)=>{v=plain(v,t);if(v==='')return '';if(t==='m')return typeof v==='number'?{t:'n',v:Math.round(v)/100,z:'#,##0.00'}:v;if(t==='d')return v?{t:'n',v:E.dayN(v)+25569,z:'dd.mm.yyyy'}:'';if(t==='i')return typeof v==='number'?v:String(v);return String(v);};
+  const aoa=[[title],[sub||''],[],cols.map(c=>c[0]),...rows.map(r=>r.c.map((v,i)=>val(v,cols[i][1])))];if(foot&&rows.length)aoa.push(foot.map((v,i)=>typeof v==='number'?val(v,cols[i][1]==='m'?'m':'i'):v));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=cols.map((c,i)=>({wch:c[1]==='m'?14:c[1]==='d'?11:c[1]==='i'?10:Math.min(46,Math.max(c[0].length+2,...rows.slice(0,300).map(r=>String(plain(r.c[i],c[1])).length+1)))}));
+  if(rows.length)ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:3+rows.length,c:cols.length-1}})};return ws;
+}
+function repSheet(R,o){const x=R.f(o);let rows=x.rows;if(rows.some(r=>r.k==='grp')){if(x.cols[0][1]==='p'){let cur='';const out=[];x.rows.forEach(r=>{if(r.k==='grp')cur=r.c[0];else out.push({c:[cur,...r.c.slice(1)]});});rows=out;}}
+  return sheet(R.t,x.cols,rows,x.foot,firmP()+(R.per&&(o.a||o.b)?(fd(o.a)||'…')+' – '+(fd(o.b)||'…'):'към '+fd(R.asof&&o.d||today()))+' · евро');}
+const wbSave=(sheets,name)=>{const wb=XLSX.utils.book_new();const used=new Set();sheets.forEach(([n,ws])=>{let s=n.replace(/[\\\/?*\[\]:]/g,' ').slice(0,31);while(used.has(s))s=s.slice(0,28)+' 2';used.add(s);XLSX.utils.book_append_sheet(wb,ws,s);});XLSX.writeFile(wb,name+'_'+today()+'.xlsx');};
+const invSheet=(dir,L)=>sheet(dir==='out'?'Издадени фактури':'Получени фактури',[['Дата','d'],['Номер','t'],['Вид','t'],[dir==='out'?'Клиент':'Доставчик','t'],['ЕИК','t'],['Основа','m'],['ДДС','m'],['Общо','m'],['Остава','m'],['Срок','d'],['Платена','t']],L.map(d=>({c:[d.date,numOf(d),d.type,d.p.name,d.vin||d.p.vin,d.net,d.vat,d.total,leftOf(d),d.due,howPaid(d)]})),['Общо','','','','',sum(L,d=>d.net),sum(L,d=>d.vat),sum(L,d=>d.total),sum(L,leftOf),'',''],firmP()+'евро');
+
+// ═══════════════════════════════════════════════════════════════════
+//  ВРЪЗКА С НАП СПРАВКА (същият сайт, същият браузър) И ОБЩ АРХИВ
+// ═══════════════════════════════════════════════════════════════════
+const NAPK='nap_entry_v3',NAPA='nap_file_v1';
+const NAP_URL=/\/razplashtania\//.test(location.pathname)?'../':'https://nikipanbg.github.io/nap-spravka/';
+// данните на НАП Справка, които влизат в архива. Ключовете за услуги (разчитане, Google) нарочно не са тук.
+const NAP_DATA=[NAPK,NAPA,'nap_file_meta_v1','nap_acct_v1','nap_acct_meta_v1','reports_sales_v1','partner_dir_v1','ocr_staging'];
+const lsRaw=k=>{try{return localStorage.getItem(k)||'';}catch(e){return '';}};
+const lsJson=(k,d)=>{try{const v=JSON.parse(lsRaw(k)||'null');return v??d;}catch(e){return d;}};
+const napList=k=>{const a=lsJson(k,[]);return Array.isArray(a)?a.filter(r=>r&&(r.docnum||r.name||r.vin)):[];};
+const napKey=d=>(E.vinKey(d.vin)||E.nameKey(d.name))+'|'+E.digits(d.num)+(d.type==='КИ'?'|-':'');
+// Ред от НАП Справка → документ. Протоколите и митническите декларации не са дълг към доставчик, затова не се вземат.
+function napDoc(r){
+  const type=E.docType(r.doctype);if(type==='Протокол'||type==='МД')return {no:'skip'};
+  const date=E.iso(r.date),base=E.cents(r.base),vop=/vop|воп/i.test(r.doctype||'');
+  if(!E.digits(r.docnum)||!(String(r.name||'').trim()||E.vinKey(r.vin))||!date||base===null)return {no:'part'};
+  return {d:E.mkDoc({dir:'in',num:r.docnum,date,name:r.name||r.vin,vin:r.vin,type,net:base,vat:vop?0:E.cents(r.vat)??0,total:null,pay:E.payWay(r.payment),payDate:E.iso(r.paydate),period:String(r.period||'').replace(/\D/g,''),note:[vop?'ВОП':'',r.comment].filter(Boolean).join(' ')})};
+}
+const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36);};
+const napSig=d=>hash([d.num,d.date,d.name,d.vin,d.type,d.net,d.vat,d.total,d.pay,d.payDate,d.note].join('~'));
+let napSeen='',napInfo={n:0,part:0,skip:0,gone:[],diff:[]};
+function napRead(){const out=new Map();let part=0,skip=0;const R=napList(NAPK);R.forEach(r=>{const x=napDoc(r);if(x.no==='part')part++;else if(x.no)skip++;else{const k=napKey(x.d);if(!out.has(k))out.set(k,x.d);}});return {M:out,part,skip,n:R.length};}
+// Прехвърля въведеното в НАП Справка. Връща колко са новите и променените.
+function napApply(){
+  const {M,part,skip,n}=napRead(),no=new Set(st.napSkip||[]);let add=0,upd=0;
+  const at=new Map();st.docs.forEach(d=>{if(d.nap)at.set(d.nap,d);});
+  const orph=st.docs.filter(d=>d.nap&&d.napOwn&&!M.has(d.nap));const fresh=[];
+  const put=(x,d,k,sg)=>{if(x.napOwn){Object.assign(x,{num:d.num,date:d.date,name:d.name,vin:d.vin,type:d.type,net:d.net,vat:d.vat,total:d.total,pay:d.pay,payDate:d.payDate,note:d.note});}else{x.pay=d.pay;x.payDate=d.payDate;}x.nap=k;x.napV=sg;};
+  M.forEach((d,k)=>{if(no.has(k))return;const sg=napSig(d);let x=at.get(k);
+    if(!x){const i=orph.findIndex(o=>(napKey(o).split('|')[0]===k.split('|')[0]&&(o.total===d.total||o.date===d.date&&o.type===d.type))||(E.digits(o.num)===E.digits(d.num)&&o.total===d.total));if(i>=0)x=orph.splice(i,1)[0];}
+    if(!x){fresh.push([d,k,sg]);return;}
+    if(x.napV!==sg||x.nap!==k){put(x,d,k,sg);upd++;}});
+  if(fresh.length){const had=new Set(st.docs.map(d=>d.id));const r=E.addDocs(st,fresh.map(f=>f[0]),'nap');
+    fresh.forEach(([d,k,sg],i)=>{const x=r.to[i];if(!x)return;if(!had.has(x.id)){x.napOwn=1;add++;}else if(d.pay&&!x.pay){x.pay=d.pay;x.payDate=d.payDate;}x.nap=k;x.napV=sg;});}
+  // файлът от НАП, зареден в НАП Справка (Файл А): само добавя липсващите
+  let fa=0;const A1=[];napList(NAPA).forEach(r=>{const x=napDoc(r);if(x.d&&!no.has(napKey(x.d)))A1.push(x.d);});
+  if(A1.length)fa=E.addDocs(st,A1,'napA').add;
+  const df=st.docs.filter(d=>d.nap&&!d.napOwn&&M.has(d.nap)&&Math.abs(M.get(d.nap).total-d.total)>2);
+  napInfo={n,part,skip,diff:df.map(d=>[d.id,M.get(d.nap).total]),gone:M.size?orph.map(d=>d.id):[]};
+  return {add,upd,fa};
+}
+let napT=0;
+function napSync(quiet){
+  clearTimeout(napT);if(st.set.napOff)return;
+  const raw=lsRaw(NAPK)+'\u0001'+lsRaw(NAPA);if(raw===napSeen)return;
+  if($('dialog[open]')){napT=setTimeout(()=>napSync(quiet),1500);return;}
+  napSeen=raw;const was=napInfo.gone.length;const r=napApply();
+  if(r.add||r.upd||r.fa){st.dirty=1;recalc();save();render();
+    if(!quiet)toast('От НАП Справка: '+[r.add?pl(r.add,'нова фактура','нови фактури'):'',r.upd?pl(r.upd,'променена','променени'):'',r.fa?r.fa+' от файла на НАП':''].filter(Boolean).join(', ')+'.');}
+  else if(was!==napInfo.gone.length||view==='files')render();
+}
+const napLater=()=>{clearTimeout(napT);napT=setTimeout(()=>napSync(),700);};
+addEventListener('storage',e=>{if(e.key===null||e.key===NAPK||e.key===NAPA)napLater();});
+addEventListener('focus',napLater);
+// Изтрита тук фактура не се взема повторно от НАП Справка
+function napForget(ids){const s=new Set(ids);const k=st.docs.filter(d=>s.has(d.id)&&d.dir==='in'&&(d.nap||d.imp==='napA')).map(d=>d.nap||napKey(d));if(k.length)st.napSkip=[...new Set([...(st.napSkip||[]),...k])];}
+function napGone(rm){const ids=new Set(napInfo.gone);napInfo.gone=[];commit(rm?pl(ids.size,'фактура е махната','фактури са махнати')+'.':'Оставени са.',()=>{if(rm)st.docs=st.docs.filter(d=>!ids.has(d.id));else st.docs.forEach(d=>{if(ids.has(d.id)){delete d.nap;delete d.napOwn;delete d.napV;}});});}
+function napCard(){
+  const x=napInfo,on=!st.set.napOff,here=st.docs.filter(d=>d.nap).length;
+  return '<div class="card"><h2>НАП Справка</h2><p>'+(on?(x.n?'Въведеното в НАП Справка на този компютър влиза тук само, заедно с начина на плащане. Сега са '+here+' от '+pl(x.n,'ред','реда')+'.':'Когато въведеш получена фактура в НАП Справка на този компютър, тя се появява и тук. Сега там няма въведени.'):'Връзката е изключена. Въведеното в НАП Справка не влиза тук.')+'</p>'
+    +(on&&x.part?'<p class="sub">'+pl(x.part,'ред чака','реда чакат')+' да се попълнят номер, дата, фирма и основа.</p>':'')
+    +(on&&x.skip?'<p class="sub">'+pl(x.skip,'протокол или митническа декларация не се взема, защото не е','протокола и митнически декларации не се вземат, защото не са')+' дълг към доставчик.</p>':'')
+    +(on&&x.diff.length?'<p class="sub"><b>При '+pl(x.diff.length,'фактура','фактури')+' сумата в НАП Справка е друга</b> (тук / там): '+x.diff.slice(0,6).map(([id,t])=>{const d=A.byId.get(id);return d?'<button class="lnk" data-a="doc" data-id="'+id+'">№ '+esc(d.num)+'</button> '+fm(d.total)+' / '+fm(t):'';}).filter(Boolean).join('; ')+'.</p>':'')
+    +(on&&x.gone.length?'<div class="msg w" style="margin:10px 0 0"><b>'+pl(x.gone.length,'фактура вече я няма','фактури вече ги няма')+' в НАП Справка.</b> Да се махнат ли и тук? <span class="acts" style="margin-top:8px"><button class="btn s" data-a="napkeep">Остави ги</button><button class="btn s d" data-a="naprm">Махни ги</button></span></div>':'')
+    +'<div class="tools" style="margin:12px 0 0"><a class="btn" href="'+NAP_URL+'" target="_blank" rel="noopener">Отвори НАП Справка</a><button class="btn" data-a="napoff">'+(on?'Изключи връзката':'Включи връзката')+'</button></div></div>';
+}
+const firmCard=()=>st.set.own.length?'':'<div class="card"><h2>Как се казва фирмата ти?</h2><p>По името се познават преводите между собствените ти сметки. Ако в банката се изписва и на латиница, напиши и двете, разделени със запетая.</p><div class="tools" style="margin:10px 0 0"><input type="text" style="width:360px;max-width:100%" placeholder="Име на кирилица, име на латиница" data-c="set" data-k="own" aria-label="Име на фирмата"></div></div>';
+
+// ── Общ архив: двете програми в един файл, по желание заключен с парола ──
+const ARH='razplashtania-i-nap';
+const b64u=b=>{b=new Uint8Array(b);let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(s);};
+const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function pwKey(pw,salt,it){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw.normalize('NFC')),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function lockTxt(t,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),it=600000;const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await pwKey(pw,salt,it),new TextEncoder().encode(t));return JSON.stringify({kind:ARH+'-zaklyuchen',v:1,at:new Date().toISOString(),it,salt:b64u(salt),iv:b64u(iv),data:b64u(c)});}
+async function openTxt(o,pw){return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(o.iv)},await pwKey(pw,ub64(o.salt),o.it),ub64(o.data)));}
+function packAll(){const nap={};NAP_DATA.forEach(k=>{const v=lsRaw(k);if(v)nap[k]=v;});return JSON.stringify({kind:ARH,v:1,at:new Date().toISOString(),state:{...dump(),dirty:0,backupAt:today()},nap});}
+const stamp=()=>{const d=new Date(),p=x=>String(x).padStart(2,'0');return today()+'_'+p(d.getHours())+'-'+p(d.getMinutes());};
+async function saveArchive(pw){
+  napSync(true);const t=packAll();let out=t;
+  if(pw){out=await lockTxt(t,pw);if(await openTxt(JSON.parse(out),pw)!==t)throw new Error('Проверката на архива не мина.');}
+  download(new Blob([out],{type:'application/json'}),'arhiv_'+stamp()+(pw?'_zaklyuchen':'')+'.json');
+  st.backupAt=today();st.dirty=0;save();render();
+}
+function openArchive(){
+  const n=napList(NAPK).length;
+  dlg('<h2>Архив след работа</h2><p>В един файл влизат двете програми: '+pl(st.docs.length,'фактура','фактури')+' и '+pl(st.moves.length,'банково движение','банкови движения')+' оттук и '+pl(n,'ред','реда')+' от НАП Справка на този компютър.</p><form id="af" class="form" style="margin-top:14px;grid-template-columns:repeat(2,minmax(0,1fr))"><label>Парола за архива<input type="password" name="p" autocomplete="new-password"></label><label>Още веднъж<input type="password" name="q" autocomplete="new-password"></label></form><p class="sub" style="margin-top:10px">Без парола всеки, който има файла, може да го отвори. Ако забравиш паролата, архивът не може да се отвори.</p><p class="red" id="afe"></p><div class="foot"><button class="btn" data-a="close">Отказ</button><button class="btn" data-a="arhno">Свали без парола</button><button class="btn p" data-a="dsave">Заключи и свали</button></div>',1);
+  dlgSave=async()=>{const v=Object.fromEntries(new FormData($('#af')));if(v.p.length<8){$('#afe').textContent='Паролата трябва да е поне 8 знака.';return;}if(v.p!==v.q){$('#afe').textContent='Двете пароли не са еднакви.';return;}arhDo(v.p);};
+}
+async function arhDo(pw){try{closeDlg();await saveArchive(pw);toast('Архивът е в „Изтеглени“'+(pw?', заключен с паролата':'')+'. Премести го на сигурно място.');}catch(e){toast('Архивът не се получи: '+(e.message||e));}}
+function askPw(){return new Promise(res=>{let r=null;const d=dlg('<h2>Архивът е заключен</h2><form id="pf"><label class="fl">Парола<input type="password" name="p" style="width:100%" autocomplete="off"></label></form><div class="foot"><button class="btn" data-a="close">Отказ</button><button class="btn p" data-a="dsave">Отключи</button></div>',1);dlgSave=()=>{r=$('#pf [name=p]').value;d.close();};d.addEventListener('close',()=>res(r));});}
+
+// Събира друг архив с данните тук: нищо тукашно не се трие
+function mergeState(o){
+  o=hydrate(o);const T=st.set.tol,strip=({id,imp,nap,napV,napOwn,...d})=>d;
+  const rd=E.addDocs(st,o.docs.map(d=>strip(pick(d,DK))),'arh'),D=new Map(o.docs.map((d,i)=>[d.id,rd.to[i]&&rd.to[i].id]));
+  const rm=E.addMoves(st,o.moves.map(m=>strip(pick(m,MK))),'arh'),M=new Map(o.moves.map((m,i)=>[m.id,rm.to[i]&&rm.to[i].id]));
+  o.moves.forEach((m,i)=>{const x=rm.to[i];if(x&&m.cat0&&!x.cat0)x.cat0=m.cat0;});
+  const dz=new Map(st.docs.map(d=>[d.id,d])),mz=new Map(st.moves.map(m=>[m.id,m]));const cash=d=>d.dir==='out'?d.total:-d.total;
+  const ud=new Map(),um=new Map(),inc=(q,k,v)=>q.set(k,(q.get(k)||0)+v);st.sett.forEach(s=>s.items.forEach(i=>{inc(ud,i.doc,i.amt);if(s.mv)inc(um,s.mv,i.amt);}));
+  const sk=s=>[s.kind,s.mv?'':s.date,s.mv,s.items.map(i=>i.doc+':'+i.amt).sort().join()].join('|');const have=new Set(st.sett.map(sk));let sett=0,conf=0;
+  o.sett.forEach(s=>{const n={...s,id:E.uid('t'),mv:s.mv?M.get(s.mv)||'':'',items:s.items.map(i=>({doc:D.get(i.doc),amt:i.amt}))};if(!n.items.length||n.items.some(i=>!dz.has(i.doc))||(s.mv&&!n.mv))return;
+    const k=sk(n);if(have.has(k))return;const t=sum(n.items,i=>i.amt);
+    const over=n.items.some(i=>Math.abs((ud.get(i.doc)||0)+i.amt)>Math.abs(cash(dz.get(i.doc)))+st.set.diff)||(n.mv&&Math.abs((um.get(n.mv)||0)+t)>Math.abs(mz.get(n.mv).amt)+st.set.diff);
+    if(over){conf++;return;}have.add(k);st.sett.push(n);sett++;n.items.forEach(i=>{inc(ud,i.doc,i.amt);if(n.mv)inc(um,n.mv,i.amt);});});
+  Object.keys(o.rejects||{}).forEach(k=>{const [a,b]=k.split('|');const x=a==='way'?'way':M.get(a)||D.get(a),y=D.get(b);if(x&&y)st.rejects[x+'|'+y]=1;});
+  (o.prefs||[]).forEach(f=>{const q=st.prefs.find(g=>g.nodes.some(n=>f.nodes.includes(n)));if(!q)st.prefs.push(f);else{q.nodes=[...new Set([...q.nodes,...f.nodes])].slice(0,60);for(const k in f.v)if(q.v[k]===undefined)q.v[k]=f.v[k];}});
+  const uni=(k,f)=>{const h=new Set((st[k]||[]).map(f));st[k]=(st[k]||[]).concat((o[k]||[]).filter(x=>!h.has(f(x))));};
+  uni('merges',x=>x[0]+'|'+x[1]);uni('nots',x=>x);uni('napSkip',x=>x);uni('rules',x=>[x.key,x.text,x.iban,x.sign].join('|'));uni('staged',x=>x.id);
+  if(!st.set.own.length){st.set.own=o.set.own;st.set.firm=st.set.firm||o.set.firm;}
+  return {docs:rd.add,upd:rd.upd,diff:rd.diff.length,moves:rm.add,sett,conf,T};
+}
+// Данните на НАП Справка от архива: добавя липсващото; при „замени“ за същата фактура остава стойността от архива
+async function napRestore(nap,over){
+  if(!nap||!Object.keys(nap).length)return null;const prev={};NAP_DATA.forEach(k=>{const v=lsRaw(k);if(v)prev[k]=v;});try{await DB.set('nap_predi',{at:new Date().toISOString(),nap:prev});}catch(e){}
+  const P=s=>{try{return JSON.parse(s);}catch(e){return null;}},put=(k,v)=>localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));const has=k=>{const v=P(lsRaw(k)||'null');return !!v&&(Array.isArray(v)?v.length>0:Object.keys(v).length>0);};
+  const r={add:0,diff:0};const inR=P(nap[NAPK]||'[]')||[],my=lsJson(NAPK,[]);
+  if(Array.isArray(inR)&&inR.length){const key=x=>[E.vinKey(x.vin)||E.nameKey(x.name),E.digits(x.docnum),E.docType(x.doctype)].join('|'),raw=x=>JSON.stringify(['name','period','date','base','vat','payment','paydate','comment'].map(f=>String(x[f]??'')));const at=new Map();my.forEach((x,i)=>{const k=key(x);if(!at.has(k))at.set(k,[]);at.get(k).push(i);});const add=[];
+    inR.forEach(x=>{const q=at.get(key(x));if(!q||!q.length){add.push(x);return;}const i=q.shift();if(raw(my[i])!==raw(x)){r.diff++;if(over)my[i]=x;}});r.add=add.length;if(add.length||(over&&r.diff))put(NAPK,add.concat(my));}
+  for(const g of [[NAPA,'nap_file_meta_v1'],['nap_acct_v1','nap_acct_meta_v1'],['ocr_staging']])if(nap[g[0]]&&(over||!has(g[0])))g.forEach(k=>nap[k]?put(k,nap[k]):localStorage.removeItem(k));
+  for(const k of ['reports_sales_v1','partner_dir_v1'])if(nap[k]){const a=P(nap[k])||{},b=lsJson(k,{});put(k,over?{...b,...a}:{...a,...b});}
+  return r;
+}
+async function restoreFile(f){
+  let o;try{o=JSON.parse(await f.text());}catch(e){toast('Това не е архив от тази програма.');return;}
+  if(o&&o.kind===ARH+'-zaklyuchen'){const pw=await askPw();if(pw===null)return;try{o=JSON.parse(await openTxt(o,pw));}catch(e){toast('Паролата не е вярна или файлът е повреден.');return;}}
+  const s=o&&o.kind===ARH?o.state:o,nap=o&&o.kind===ARH?o.nap:null;if(!s||!Array.isArray(s.docs)||!Array.isArray(s.moves)){toast('Това не е архив от тази програма.');return;}
+  const nr=nap?((()=>{try{return JSON.parse(nap[NAPK]||'[]').length;}catch(e){return 0;}})()):0,empty=!st.docs.length&&!st.moves.length,napE=!napList(NAPK).length;
+  let how='rep';if(!(empty&&(napE||!nr))){how=await ask('Какво да направя с архива?','В архива'+(o.at?' от '+fd(E.iso(new Date(o.at)))+', '+new Date(o.at).toTimeString().slice(0,5)+' ч.,':'')+' има '+pl(s.docs.length,'фактура','фактури')+', '+pl(s.moves.length,'движение','движения')+(nap?' и '+pl(nr,'ред','реда')+' от НАП Справка':'')+'. Тук има '+pl(st.docs.length,'фактура','фактури')+' и '+pl(st.moves.length,'движение','движения')+'.<br><br><b>Събери</b> добавя липсващото и не трие нищо тук. <b>Замени</b> слага архива на мястото на данните в „Разплащания“.'+(nap?'<br><br>Ако НАП Справка е отворена, първо я затвори, за да не презапише върнатото.':''),[['mer','Събери'],['rep','Замени'],[null,'Отказ']]);if(!how)return;}
+  let r=null;const ok=commit(how==='mer'?'Архивът е събран с данните тук.':'Архивът е върнат.',()=>{if(how==='mer')r=mergeState(s);else{st=hydrate(s);}results=[];sel.clear();});if(!ok)return;if(how==='rep')st.dirty=0;
+  let n=null;if(nap)try{n=await napRestore(nap,how==='rep');}catch(e){toast('НАП Справка не се върна изцяло: паметта на браузъра е пълна.');}
+  const M=napRead().M;st.docs.forEach(d=>{if(d.nap&&!M.has(d.nap)){delete d.nap;delete d.napOwn;delete d.napV;}});napSeen='';napSync(true);
+  results=[{c:r&&(r.conf||r.diff)?'w':'ok',h:'<b>'+(r?'Архивът е събран с данните тук.':'Архивът е върнат.')+'</b>'+(r?'<br>'+[pl(r.docs,'нова фактура','нови фактури'),pl(r.moves,'ново движение','нови движения'),pl(r.sett,'ново разнасяне','нови разнасяния')].join(', ')+'.':'')+(r&&r.diff?'<br>При '+pl(r.diff,'фактура','фактури')+' сумата в архива е друга. Оставена е тукашната.':'')+(r&&r.conf?'<br>'+pl(r.conf,'разнасяне от архива е пропуснато','разнасяния от архива са пропуснати')+', защото тук фактурата или плащането вече са разнесени.':'')+(n?'<br>НАП Справка: '+pl(n.add,'нов ред','нови реда')+(n.diff?', '+pl(n.diff,'ред се различаваше','реда се различаваха')+(how==='rep'?' и е взето от архива':' и е оставено тукашното'):'')+'. Ако е отворена, презареди я.':'')}];
+  save();go('files');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  КАЧВАНЕ НА ФАЙЛОВЕ
+// ═══════════════════════════════════════════════════════════════════
+const dropHtml=()=>'<div class="drop" id="drop"><b>Пусни файловете тук или натисни, за да ги избереш</b><span>Може всички наведнъж: банка, издадени, получени. Ако качиш същия файл пак, нищо няма да се повтори.</span><input type="file" multiple data-c="files" accept=".json,.xml,.csv,.xls,.xlsx,.txt,.pdf,.jpg,.jpeg,.png,.webp" aria-label="Избери файлове"></div>';
+const helpFiles=()=>'<div class="card"><h2>Какво може да се качи</h2><div class="wrap" style="margin-top:10px"><table><thead><tr><th>Какво</th><th>Откъде</th><th>Файл</th></tr></thead><tbody>'
+ +[['Банка ДСК','ДСК Директ, движения по сметка, експорт','XML (или Excel)'],['Банка Пайсера','Извлечение за период, експорт','CSV'],
+ ['Получени фактури','НАП, „Справка за обявени продажби от регистрирани по ЗДДС лица“ (DeclaredSales). За чуждите доставчици: PDF, снимка или на ръка','Excel, PDF, снимка'],
+ ['Издадени фактури','Микроинвест, справка с колони номер, дата, партньор и сума. Или НАП, „Обявени покупки“ (DeclaredPurchases), където клиентите са обявили нашите фактури','Excel'],
+ ['Дневници за ДДС','От счетоводството: PRODAGBI.TXT и POKUPKI.TXT','TXT']].map(r=>'<tr>'+r.map((c,i)=>'<td>'+(i?c:'<b>'+c+'</b>')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p class="sub" style="margin-top:10px">Най-важното за точно засичане е във файла с издадените фактури да има <b>номер на фактурата</b>, защото клиентите пишат него в превода.</p></div>';
+let results=[];
+function vFiles(){
+  return head('Качване','')+results.map(r=>'<div class="msg '+r.c+'">'+r.h+'</div>').join('')+firmCard()+dropHtml()
+   +napCard()
+   +ocrHtml()
+   +covHtml()
+   +(st.imports.length?'<div class="card"><h2>Качени файлове</h2><div style="margin-top:10px">'+tbl('imps',[{k:'at',t:'Кога',nw:1,h:x=>fd(x.at)},{k:'n',t:'Файл',h:x=>'<b>'+esc(x.name)+'</b><span class="sub">'+esc(x.kind)+'</span>'},{k:'r',t:'Записи в момента',num:1,h:x=>st.docs.filter(d=>d.imp===x.id).length+st.moves.filter(m=>m.imp===x.id).length},{k:'p',t:'Период',nw:1,h:x=>esc(x.per||'')},{k:'x',t:'',h:x=>'<button class="btn s d" data-a="delimp" data-id="'+x.id+'">Махни</button>'}],st.imports.slice().reverse(),{fixed:1})+'</div></div>':'')
+   +helpFiles();
+}
+function ask(t,txt,opts){return new Promise(res=>{const d=dlg('<h2>'+esc(t)+'</h2><p>'+txt+'</p><div class="foot">'+opts.map((o,i)=>'<button class="btn'+(i===0?' p':'')+'" data-ans="'+i+'">'+esc(o[1])+'</button>').join('')+'</div>',1);let r=null;d.addEventListener('click',e=>{const b=e.target.closest('[data-ans]');if(b){r=opts[+b.dataset.ans][0];d.close();}});d.addEventListener('close',()=>res(r));});}
+function decode(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf);}catch(e){return new TextDecoder('windows-1251').decode(buf);}}
+const perOf=l=>{const d=l.map(x=>x.date).filter(Boolean).sort();return d.length?fd(d[0])+' – '+fd(d[d.length-1]):'';};
+async function readFile(f){
+  const ext=(f.name.match(/\.(\w+)$/)||[])[1]?.toLowerCase()||'',buf=await f.arrayBuffer();
+  if(ext==='xml'||ext==='csv'||ext==='txt'){
+    const t=decode(buf);
+    if(ext==='xml'||t.trimStart().startsWith('<')){const r=E.dskXml(t);if(!r.moves.length)throw new Error('Това не прилича на извлечение от ДСК.');return {kind:'Банка ДСК',moves:r.moves};}
+    if(ext==='txt'){const r=E.diaryTxt(t,f.name);if(r.docs.length){let dir=r.dir;if(!dir){dir=await askDir(f.name,r.docs[0]);if(!dir)return null;r.docs.forEach(d=>d.dir=dir);}return {kind:dir==='out'?'Дневник на продажбите':'Дневник на покупките',docs:r.docs,skip:r.bad};}}
+    return fromRows(E.parseCsv(t),f.name);
+  }
+  if(ext==='xls'||ext==='xlsx'){
+    if(!window.XLSX)throw new Error('Модулът за Excel не е зареден. Провери интернета, презареди страницата и опитай пак.');
+    const wb=XLSX.read(buf,{type:'array'});let last=null;
+    for(const n of wb.SheetNames){const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true});if(!rows.length)continue;try{const r=await fromRows(rows,f.name+' '+n);if(r!==undefined)return r;}catch(e){last=e;}}
+    throw last||new Error('Файлът е празен.');
+  }
+  throw new Error('Непознат вид файл.');
+}
+const askDir=(name,d)=>ask('Какви са тези фактури?','Файл <b>'+esc(name)+'</b>. Първият ред е '+esc(d.name||'без име')+(d.num?', № '+esc(d.num):'')+', '+fm(d.total)+' €.',[['in','Получени, ние плащаме'],['out','Издадени, на нас плащат']]);
+async function fromRows(rows,name){
+  const t=E.detectTable(rows,name);if(!t)throw new Error('Не намирам колони за дата, партньор и сума. Провери дали файлът е правилният.');
+  if(t.kind==='paysera'){const r=E.paysera(rows,t.i);return {kind:'Банка Пайсера',moves:r.moves,note:r.gaps?'<br>Внимание: салдото не излиза на '+pl(r.gaps,'място','места')+'. Може да липсват движения.':r.bal!==null?'<br>Салдото е проверено ред по ред и излиза. Крайно салдо: '+fm(r.bal)+' €.':''};}
+  if(t.kind==='bank'){const all=(name+' '+rows.slice(0,t.i).flat().join(' ')).toLowerCase();const acc=/дск|dsk|stsa/.test(all)?'ДСК':/pays|пайсера|evp/.test(all)?'Пайсера':await ask('От коя банка е?','Файл <b>'+esc(name)+'</b>.',[['ДСК','ДСК'],['Пайсера','Пайсера'],['Друга банка','Друга']]);if(!acc)return null;return {kind:'Банка '+acc,moves:E.bankTable(rows,t,acc).moves};}
+  let r=E.docsFromTable(rows,t.t,t.dir||'in');if(!r.docs.length)throw new Error('Заглавията са познати, но няма редове с дата и сума.');
+  let dir=t.dir;if(!dir){dir=await askDir(name,r.docs[0]);if(!dir)return null;r.docs.forEach(d=>d.dir=dir);}
+  return {kind:(dir==='out'?'Издадени фактури':'Получени фактури')+(t.src!=='Таблица'?', '+t.src:''),docs:r.docs,noNum:r.noNum,dir};
+}
+async function handleFiles(files){
+  const L=[...files];if(!L.length)return;const ocr=L.filter(f=>/\.(pdf|jpe?g|png|webp)$/i.test(f.name)),js=L.filter(f=>/\.json$/i.test(f.name)),tab=L.filter(f=>!ocr.includes(f)&&!js.includes(f));
+  if(view!=='files')go('files');results=[];document.body.classList.add('busy');const got=[];
+  for(const f of tab){try{const r=await readFile(f);if(r)got.push({f,r});else results.push({c:'w',h:'<b>'+esc(f.name)+'</b>: пропуснат.'});}catch(e){results.push({c:'b',h:'<b>'+esc(f.name)+'</b>: '+esc(e.message||e)});}}
+  if(got.length){const before=new Set(st.docs.filter(d=>d.st==='paid').map(d=>d.id));
+    commit('Качено. Засичането е обновено.',()=>{for(const {f,r} of got){const id=E.uid('i');const x=r.moves?E.addMoves(st,r.moves,id):E.addDocs(st,r.docs,id);const l=r.moves||r.docs;const per=perOf(l);
+      if(x.add||x.upd)st.imports.push({id,name:f.name,kind:r.kind,at:today(),per});
+      let h='<b>'+esc(f.name)+'</b>: '+esc(r.kind)+', '+per+'<br>'+(r.moves?pl(x.add,'ново движение','нови движения'):pl(x.add,'нова фактура','нови фактури'))+(x.upd?', '+x.upd+' допълнени':'')+(x.dup?', '+x.dup+' вече ги имаше':'')+'.'+(r.note||'');
+      if(r.skip>0)h+='<br>'+pl(r.skip,'ред не е разчетен','реда не са разчетени')+'.';
+      if(r.noNum)h+='<br><b>Във файла няма номера на фактурите.</b> Засичам ги по клиент, сума и дата. При експорта от Микроинвест включи и колоната с номера, след което качи файла отново. Номерата ще се добавят към същите фактури.';
+      if(x.diff&&x.diff.length)h+='<br>При '+pl(x.diff.length,'фактура','фактури')+' сумата се различава от вече качената (оставена е старата): '+x.diff.slice(0,5).map(q=>esc((q.d.num||'')+' '+q.d.name)+' '+fm(q.ex.total)+' / '+fm(q.d.total)).join('; ')+'.';
+      results.push({c:r.noNum||x.diff&&x.diff.length||/Внимание/.test(r.note||'')?'w':'ok',h});}});
+    const now=st.docs.filter(d=>d.st==='paid'&&d.total&&!before.has(d.id)).length,left=st.docs.filter(d=>d.left&&d.total>0).length;
+    results.unshift({c:'ok',h:'<b>Засечени са '+pl(now,'нова платена фактура','нови платени фактури')+'.</b> Неплатени остават '+left+'. <button class="lnk" data-a="go" data-v="home">Към таблото</button>'});}
+  document.body.classList.remove('busy');
+  if(ocr.length)ocrAdd(ocr);render();scrollTo(0,0);if(js.length)restoreFile(js[0]);
+}
+
+// ── Разчитане на PDF и снимки (същата услуга и ключ като в НАП Справка) ──
+const OCR_MODEL='claude-sonnet-5-6',OCR_EDGE=2576,OCR_MAX=4*1048576;let ocrQ=[],ocrOn=false;
+const ocrKey=()=>{try{return (localStorage.getItem('ocr_api_key')||'').trim();}catch(e){return '';}};
+function ocrHtml(){const S=st.staged||[];
+  return '<div class="card"><h2>Фактури от PDF или снимка</h2><p>За чуждите доставчици и всичко, което го няма в НАП. Пусни файловете горе. Документът се изпраща за разчитане към Anthropic с твоя ключ, същия като в НАП Справка.</p><div class="tools" style="margin:10px 0 0"><label class="fl">API ключ<input type="password" style="width:330px;max-width:100%" value="'+esc(ocrKey())+'" placeholder="sk-ant-…" data-c="key" autocomplete="off"></label></div>'
+   +(ocrQ.length?'<div class="todo">'+ocrQ.map((q,i)=>'<div><span class="ic '+(q.s==='err'?'b':'i')+'">'+(q.s==='err'?'!':q.s==='busy'?'…':'○')+'</span><div>'+esc(q.f.name)+(q.err?'<br><span>'+esc(q.err)+'</span>':'')+'</div><span>'+(q.s==='err'?'<button class="btn s" data-a="ocrre" data-i="'+i+'">Опитай пак</button> ':'')+(q.s!=='busy'?'<button class="btn s" data-a="ocrrm" data-i="'+i+'">Махни</button>':'разчита се')+'</span></div>').join('')+'</div>'+(!ocrOn&&ocrQ.some(q=>q.s==='wait')?'<p style="margin-top:10px"><button class="btn p" data-a="ocrgo">Разчети ги</button></p>':''):'')
+   +(S.length?'<h2 style="margin:16px 0 8px">Разчетени, провери ги преди да ги добавиш</h2>'+tbl('stg',[{k:'n',t:'Партньор',h:x=>esc(x.name)+'<span class="sub">'+esc(x.file)+'</span>'},{k:'d',t:'Посока',h:x=>x.dir==='out'?'издадена':'получена'},{k:'no',t:'Номер',h:x=>esc(x.num)},{k:'dt',t:'Дата',nw:1,h:x=>fd(x.date)||'<span class="red">липсва</span>'},{k:'t',t:'Общо, €',num:1,h:x=>fm(x.total)+(x.fx?'<span class="sub red">валута '+esc(x.fx)+', въведи в евро</span>':'')},{k:'x',t:'',h:x=>'<div class="acts"><button class="btn s p" data-a="stgadd" data-id="'+x.id+'">Добави</button><button class="btn s" data-a="stgedit" data-id="'+x.id+'">Поправи</button><button class="btn s d" data-a="stgrm" data-id="'+x.id+'">Махни</button></div>'}],S,{fixed:1})+(S.length>1?'<p style="margin-top:10px"><button class="btn p" data-a="stgall">Добави всички</button></p>':''):'')+'</div>';}
+function ocrAdd(fs){fs.forEach(f=>ocrQ.push({f,s:'wait',err:''}));if(ocrKey().startsWith('sk-ant'))ocrRun();else toast('За PDF и снимки въведи API ключа и натисни „Разчети ги“.');}
+async function shrink(f){if(!f.type.startsWith('image/'))return f;try{const im=await createImageBitmap(f),k=Math.min(1,OCR_EDGE/Math.max(im.width,im.height));if(k===1&&f.size<=OCR_MAX)return f;const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.9))||f;}catch(e){return f;}}
+const b64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(b);});
+async function ocrRun(){
+  if(ocrOn)return;const key=ocrKey();if(!key.startsWith('sk-ant')){toast('Въведи валиден API ключ.');return;}ocrOn=true;let q;
+  while(q=ocrQ.find(x=>x.s==='wait')){q.s='busy';if(view==='files')render();try{const inv=await ocrCall(key,q.f);st.staged=st.staged||[];st.staged.push(toStage(inv,q.f.name));ocrQ=ocrQ.filter(x=>x!==q);save();}catch(e){q.s='err';q.err=e.message||String(e);}if(view==='files'&&!$('dialog[open]'))render();}
+  ocrOn=false;if(view==='files'&&!$('dialog[open]'))render();
+}
+async function ocrCall(key,f){
+  const b=await shrink(f),data=await b64(b),mt=b.type||f.type||'application/pdf';
+  const prompt=`Analyze this invoice and extract the following data. Return ONLY a valid JSON object, no markdown, no explanation.
+{
+  "document_type": "invoice, proforma, credit_note, debit_note, protocol or customs_declaration",
+  "date": "DD.MM.YYYY or empty string",
+  "due_date": "DD.MM.YYYY or empty string",
+  "invoice_number": "invoice number exactly as printed",
+  "issuer": "name of the company that issued the invoice",
+  "issuer_id": "EIK/VAT number of the issuer",
+  "recipient": "name of the company that received the invoice",
+  "recipient_id": "EIK/VAT number of the recipient",
+  "base_amount": number, "vat_amount": number, "total_amount": number,
+  "currency": "BGN or EUR or USD etc",
+  "payment_method": "cash, card, bank or empty string"
+}
+Rules: plain numbers with dot as decimal separator; null if a value is not found. If amounts are printed in both BGN and EUR, return the EUR amounts for invoices dated 2026 or later and the BGN amounts for earlier invoices, and set "currency" to match. "Кредитно известие" is credit_note, "Дебитно известие" is debit_note, "Протокол" is protocol, "Митническа декларация" is customs_declaration, "Проформа" is proforma. For a credit_note, invoice_number is the number of the credit note itself.`;
+  const doc=mt==='application/pdf'?{type:'document',source:{type:'base64',media_type:mt,data}}:{type:'image',source:{type:'base64',media_type:mt,data}};
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:OCR_MODEL,max_tokens:8192,output_config:{effort:'low'},messages:[{role:'user',content:[doc,{type:'text',text:prompt}]}]})}).catch(()=>{throw new Error('Няма връзка с интернет или услугата не отговаря.');});
+  if(!r.ok){const e=await r.json().catch(()=>({})),m=String(e.error?.message||'');throw new Error(r.status===401?'Невалиден API ключ.':/credit balance/i.test(m)?'Кредитът в Anthropic е свършил. Зареди сметката и опитай пак.':r.status===429?'Лимитът е достигнат. Изчакай малко и опитай пак.':r.status===404?'Моделът за разчитане вече не е достъпен. Програмата трябва да се обнови.':r.status===413?'Файлът е твърде голям.':r.status>=500?'Услугата е претоварена. Опитай пак след малко.':m||'Грешка '+r.status);}
+  const j=await r.json();if(j.stop_reason==='refusal')throw new Error('Услугата отказа да разчете този документ. Въведи го ръчно.');if(j.stop_reason==='max_tokens')throw new Error('Отговорът беше прекъснат. Опитай пак.');
+  const t=(j.content||[]).filter(x=>x.type==='text').map(x=>x.text||'').join('');try{return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));}catch(e){throw new Error('Не успях да разчета документа. Пробвай с по-ясна снимка.');}
+}
+function toStage(v,file){
+  const own=st.set.own.map(E.nameKey),isOwn=n=>{const k=E.nameKey(n);return !!k&&own.some(o=>o&&(k.includes(o)||E.sim(k,o)>.85));};const dir=isOwn(v.issuer)&&!isOwn(v.recipient)?'out':'in';
+  const cur=String(v.currency||'').toUpperCase(),fx=cur&&!/EUR|€|BGN|ЛВ/.test(cur)?cur:'';const c=x=>x===null||x===undefined||x===''?null:E.cents(x);
+  const d=E.mkDoc({dir,num:v.invoice_number||'',date:E.iso(v.date),name:dir==='out'?v.recipient:v.issuer,vin:dir==='out'?v.recipient_id:v.issuer_id,type:{credit_note:'КИ',debit_note:'ДИ',protocol:'Протокол',customs_declaration:'МД',proforma:'Проформа'}[v.document_type]||'Фактура',net:c(v.base_amount),vat:c(v.vat_amount),total:c(v.total_amount),cur:fx?'EUR':cur,due:E.iso(v.due_date),pay:v.payment_method==='cash'?'cash':v.payment_method==='card'?'card':''});
+  return {...d,id:E.uid('s'),file,fx};
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  ДЕЙСТВИЯ
+// ═══════════════════════════════════════════════════════════════════
+function setPref(p,v){let f=st.prefs.find(f=>f.nodes.some(n=>p.nodes.has(n)));if(!f){f={nodes:[],v:{}};st.prefs.push(f);}f.nodes=[...new Set([...f.nodes,...p.nodes])].slice(0,60);for(const k in v)if(v[k]===''||v[k]===undefined||v[k]===null)delete f.v[k];else f.v[k]=v[k];if(!Object.keys(f.v).length)st.prefs=st.prefs.filter(x=>x!==f);}
+const wayTxt=(p,dir,w)=>w?p.name+': запомнено, '+(dir==='out'?'плаща ни ':'плащаме му ')+WAY[w]+'.':p.name+': вече не е запомнен начин на плащане.';
+const setWay=(p,dir,w,from)=>setPref(p,{[dir==='out'?'payOut':'payIn']:w,[dir==='out'?'fromOut':'fromIn']:from||''});
+// заключва автоматично разнасяне като потвърдено
+function lock(s){const c={id:E.uid('t'),kind:s.kind,date:s.date,mv:s.mv||'',items:s.items.map(i=>({doc:i.doc,amt:i.amt})),conf:3,why:s.why};st.sett.push(c);return c;}
+const nodeM=m=>E.isIban(m.iban)&&!E.nameKey(m.name)?'i:'+m.iban:'k:'+E.nameKey(m.name),nodeP=p=>[...p.nodes].find(n=>n[0]==='v')||[...p.nodes].find(n=>n[0]==='k')||[...p.nodes][0];
+
+// ── Прозорец „Разнеси плащане“ ──
+let AL=null;
+function openAlloc(id,pre){const m=A.mvId.get(id);if(!m)return;AL={m,it:new Map(),q:'',cat:m.cat||'',base:m.amt};if(m.S)m.S.items.forEach(i=>AL.it.set(i.doc,i.amt));AL.avail=d=>d.rem+(m.S?sum(m.S.items.filter(i=>i.doc===d.id),i=>i.amt):0);AL.sug=E.suggest(st,{...m,rem:m.left||m.amt},14);if(pre)alSet(A.byId.get(pre),true);
+  dlg('<h2>'+(m.amt>0?'Влязло плащане ':'Излязло плащане ')+fm(Math.abs(m.amt))+' €</h2><div class="kv"><dt>Дата</dt><dd>'+fd(m.date)+', '+esc(m.acc)+'</dd><dt>'+(m.amt>0?'От':'Към')+'</dt><dd>'+(esc(m.name)||'—')+'</dd><dt>Основание</dt><dd>'+(esc(m.reason.replace(/<br\/?>/g,', '))||'—')+'</dd></div><div id="al"></div>');drawAl();}
+function alSet(d,on){if(!d)return;if(!on){AL.it.delete(d.id);return;}const used=sum([...AL.it.entries()].filter(([k])=>k!==d.id),x=>x[1]),rest=AL.base-used,av=AL.avail(d);AL.it.set(d.id,Math.sign(av)===Math.sign(rest)&&rest?(Math.abs(av)<=Math.abs(rest)?av:rest):av);}
+function drawAl(){
+  const m=AL.m,q=AL.q.trim();let L=[...AL.it.keys()].map(i=>A.byId.get(i)).filter(Boolean);
+  if(q){const f=E.fold(q),n=E.digits(q),c=E.cents(q);L=L.concat(st.docs.filter(d=>!AL.it.has(d.id)&&d.left&&(E.fold(d.name).includes(f)||(n.length>=2&&(d.num+d.numL).includes(n))||(c&&Math.abs(leftOf(d))===Math.abs(c)))).sort((a,b)=>a.date<b.date?1:-1).slice(0,40));}else L=L.concat(AL.sug.filter(d=>!AL.it.has(d.id)));
+  const tot=sum([...AL.it.values()],x=>x),rest=AL.base-tot;const ds=[...AL.it.keys()].map(i=>A.byId.get(i)).filter(Boolean),ps=new Set(ds.map(d=>d.p)),other=ps.size===1&&[...ps][0]!==m.p&&m.name?[...ps][0]:null;const nm=m.name||m.reason.replace(/[\d\/.]+.*$/,'').trim();
+  $('#al').innerHTML='<div style="display:grid;gap:12px"><input type="search" id="q-al" style="width:100%" placeholder="Търси фактура по номер, име или сума" value="'+esc(AL.q)+'" data-c="alq" aria-label="Търси фактура"><div class="wrap" style="max-height:290px;overflow:auto"><table><tbody>'+(L.length?L.map(d=>{const on=AL.it.has(d.id),s=d.dir==='out'?1:-1;return '<tr><td><input type="checkbox" data-c="alc" data-id="'+d.id+'"'+(on?' checked':'')+' aria-label="Избери"></td><td class="nw">'+fd(d.date)+'</td><td>'+numHtml(d)+(d.type!=='Фактура'?' <span class="tag">'+esc(d.type)+'</span>':'')+'<span class="sub">'+esc(d.name)+(d.dir==='out'?', издадена':', получена')+'</span></td><td class="num">'+fm(d.total)+'<span class="sub">остава '+fm(s*AL.avail(d))+'</span></td><td class="num">'+(on?'<input type="text" inputmode="decimal" style="width:110px;text-align:right" value="'+fm(s*AL.it.get(d.id)).replace(/\u00a0/g,'')+'" data-c="ala" data-id="'+d.id+'" aria-label="Сума">':'')+'</td></tr>';}).join(''):'<tr><td class="empty">'+(q?'Няма такава неплатена фактура.':'Няма подходящи неплатени фактури. Потърси по име или номер.')+'</td></tr>')+'</tbody></table></div>'
+   +'<div class="box tools" style="margin:0;justify-content:space-between"><span>Разнесено <b>'+fm(Math.abs(tot))+'</b> от '+fm(Math.abs(AL.base))+' €, остава <b class="'+(Math.abs(rest)>st.set.tol?'red':'pos')+'">'+fm(rest*Math.sign(AL.base))+'</b></span><button class="btn p" data-a="alsave"'+(AL.it.size?'':' disabled')+'>Запиши разнасянето</button></div>'
+   +(other?'<label class="ck"><input type="checkbox" id="alm"'+(!m.p.docs.length?' checked':'')+'> <span>Запомни, че „'+esc(m.name)+'“ е '+esc(other.name)+'</span></label>':'')
+   +'<div class="box" style="display:grid;gap:10px"><b>Не е по фактура?</b><div class="tools" style="margin:0"><select id="alcat" aria-label="Вид"><option value="">Избери вид…</option>'+Object.entries(E.CATS).map(([k,t])=>'<option value="'+k+'"'+(AL.cat===k?' selected':'')+'>'+t+'</option>').join('')+'</select><button class="btn" data-a="alcat">Запиши вида</button></div>'+(nm?'<label class="ck"><input type="checkbox" id="alall" checked> <span>Винаги за '+(m.name?'„'+esc(m.name)+'“':'основание „'+esc(nm)+'“')+'</span></label>':'')+'</div>'
+   +'<div class="foot" style="justify-content:flex-start"><button class="btn" data-a="mkdoc" data-id="'+m.id+'">Създай липсващата фактура</button>'+(m.S?'<button class="btn d" data-a="alclr">Махни разнасянето</button>':'')+(m.cat0||m.cat?'<button class="btn" data-a="catclr">Махни вида</button>':'')+'</div></div>';
+}
+// ── Документ ──
+function openDoc(id){const d=A.byId.get(id);if(!d)return;const s=d.dir==='out'?1:-1;
+  dlg('<h2>'+(d.dir==='out'?'Издадена ':'Получена ')+(d.type==='Фактура'?'фактура':esc(d.type))+(numOf(d)?' № '+esc(numOf(d)):'')+'</h2><div class="kv"><dt>'+(d.dir==='out'?'Клиент':'Доставчик')+'</dt><dd>'+pLink(d.p)+'</dd><dt>Дата</dt><dd>'+fd(d.date)+(d.total>0?', срок '+fd(d.due):'')+'</dd><dt>Сума</dt><dd>'+fm(d.net)+' + ДДС '+fm(d.vat)+' = <b>'+fm(d.total)+' €</b></dd><dt>Остава</dt><dd><b>'+fm(leftOf(d))+' €</b> '+stTag(d)+'</dd>'+(d.note?'<dt>Бележка</dt><dd>'+esc(d.note)+'</dd>':'')+'</div>'
+  +(d.pays.length?'<div class="wrap"><table><thead><tr><th>Платено на</th><th>Как</th><th class="num">Сума</th><th></th></tr></thead><tbody>'+d.pays.map((p,i)=>{const m=p.s.mv&&A.mvId.get(p.s.mv);return '<tr><td class="nw">'+fd(p.s.date)+'</td><td>'+(m?'<button class="lnk" data-a="alloc" data-id="'+m.id+'">'+esc(m.acc+', '+(m.name||'банката'))+'</button><span class="sub">'+esc(m.reason.replace(/<br\/?>/g,', '))+'</span>':WAY[p.s.kind])+'<span class="sub">'+(p.s.auto?'засечено по: '+esc(p.s.why):'потвърдено от теб')+'</span></td><td class="num">'+fm(s*p.amt)+'</td><td><button class="btn s d" data-a="unpay" data-id="'+d.id+'" data-i="'+i+'">Махни</button></td></tr>';}).join('')+'</tbody></table></div>':'')
+  +'<div class="foot">'+(d.left?'<button class="btn p" data-a="cash" data-ids="'+d.id+'">Платена в брой…</button><button class="btn" data-a="findpay" data-id="'+d.id+'">Търси плащане</button>':'')+'<button class="btn" data-a="editdoc" data-id="'+d.id+'">Редактирай</button><button class="btn d" data-a="deldoc" data-id="'+d.id+'">Изтрий</button></div>');}
+function docForm(d,title,onSave){const T=['Фактура','КИ','ДИ','Протокол','МД','Проформа'];const f=(k,t,v,c,x)=>'<label class="'+(c||'')+'">'+t+'<input name="'+k+'" type="'+(x||'text')+'" value="'+esc(v)+'"'+(k==='name'?' list="plist"':'')+'></label>';const a=v=>v===null||v===undefined||v===''?'':fm(v).replace(/\u00a0/g,'').replace('−','-');
+  dlg('<h2>'+title+'</h2><form class="form" id="df"><label>Посока<select name="dir"><option value="in"'+(d.dir==='in'?' selected':'')+'>Получена, ние плащаме</option><option value="out"'+(d.dir==='out'?' selected':'')+'>Издадена, на нас плащат</option></select></label><label>Вид<select name="type">'+T.map(t=>'<option'+(t===d.type?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+f('num','Номер',d.num)+f('date','Дата',d.date,'','date')+f('due0','Падеж',d.due0,'','date')+f('vin','ЕИК / ДДС номер',d.vin)+f('name','Партньор',d.name,'w3')+f('total','Общо с ДДС, €',a(d.total))+f('net','Основа, €',a(d.net))+f('vat','ДДС, €',a(d.vat))+f('note','Бележка',d.note,'w3')+'</form><datalist id="plist">'+[...A.P.values()].filter(p=>p.docs.length).map(p=>'<option value="'+esc(p.name)+'">').join('')+'</datalist><p class="sub" style="margin-top:10px">Стига общата сума. Попълни основата и ДДС, ако искаш да влязат в справката за ДДС.</p><p class="red" id="dfe"></p><div class="foot"><button class="btn" data-a="close">Отказ</button><button class="btn p" data-a="dsave">Запиши</button></div>');
+  dlgSave=()=>{const v=Object.fromEntries(new FormData($('#df')));const total=E.cents(v.total),net=E.cents(v.net),vat=E.cents(v.vat);if(!v.name.trim()||!v.date||(total===null&&net===null)){$('#dfe').textContent='Попълни партньор, дата и сума.';return;}
+    let vin=v.vin;if(!vin){for(const p of A.P.values())if(p.vin&&p.name===v.name){vin=p.vin;break;}}
+    let t2=total,n2=net,x2=vat;if(d.total!==undefined&&total!==null&&d.net+d.vat===d.total&&total!==d.total&&net===d.net&&vat===d.vat){n2=null;x2=null;}
+    if(t2!==null&&n2===null&&x2===null){n2=t2;x2=0;}onSave(E.mkDoc({...v,vin,total:t2,net:n2,vat:x2,cur:'EUR',due:v.due0,pay:d.pay,payDate:d.payDate}));};}
+// ── Плащане извън банката ──
+function openCash(ids){const D=ids.map(i=>A.byId.get(i)).filter(d=>d&&d.left);if(!D.length){toast('Избраните вече са платени.');return;}const one=D.length===1?D[0]:null,same=new Set(D.map(d=>d.p.id+d.dir)).size===1?D[0]:null,T=sum(D,leftOf);
+  dlg('<h2>'+(one?(numOf(one)?'Фактура № '+esc(numOf(one)):'Фактура от '+fd(one.date))+', '+esc(one.p.name):pl(D.length,'фактура','фактури')+' за '+fm(T)+' €')+'</h2><form id="cf" style="display:grid;gap:14px"><div class="form"><label>Как е платено<select name="w"><option value="cash">В брой</option><option value="card">С карта</option><option value="cod">Наложен платеж</option><option value="diff">Отписвам остатъка</option></select></label><label>Дата на плащане<input type="date" name="d" value="'+(one?one.date:'')+'"'+(one?'':' title="Празно = датата на всяка фактура"')+'></label>'+(one?'<label>Сума, €<input type="text" name="a" inputmode="decimal" value="'+fm(leftOf(one)).replace(/\u00a0/g,'').replace('−','-')+'"></label>':'<label>&nbsp;<span>Ако датата е празна, се взема датата на всяка фактура.</span></label>')+'</div>'
+   +(same?'<fieldset class="box" style="display:grid;gap:8px;margin:0"><legend class="mut" style="padding:0 6px">Да го запомня ли за '+esc(same.p.name)+'?</legend><label class="ck"><input type="radio" name="r" value="" checked> <span>Не, само '+(one?'тази фактура':'тези фактури')+'</span></label><label class="ck"><input type="radio" name="r" value="all"> <span>Да, '+(same.dir==='out'?'винаги плаща':'винаги плащаме')+' така. Отбележи и старите неплатени</span></label><label class="ck"><input type="radio" name="r" value="from"> <span>Да, но само от '+fd(D.map(d=>d.date).sort()[0])+' нататък</span></label></fieldset>':'')+'</form><p class="red" id="cfe"></p><div class="foot"><button class="btn" data-a="close">Отказ</button><button class="btn p" data-a="dsave">Запиши</button></div>');
+  dlgSave=()=>{const v=Object.fromEntries(new FormData($('#cf')));let amt=null;if(one){amt=E.cents(v.a);if(amt===null||!amt||Math.sign(amt)!==Math.sign(leftOf(one))||Math.abs(amt)>Math.abs(leftOf(one))){$('#cfe').textContent='Сумата трябва да е до '+fm(leftOf(one))+' €.';return;}}
+    closeDlg();commit('',()=>{D.forEach(d=>{const x=one&&amt!==null?(d.dir==='out'?amt:-amt):d.rem;delete st.rejects['way|'+d.id];st.sett.push({id:E.uid('t'),kind:v.w,date:v.d||d.date,mv:'',items:[{doc:d.id,amt:x}],conf:3,why:'отбелязано от теб'});});sel.clear();
+      if(v.r&&v.w!=='diff'){setWay(same.p,same.dir,v.w,v.r==='from'?D.map(d=>d.date).sort()[0]:'');return wayTxt(same.p,same.dir,v.w);}return pl(D.length,'фактура е отбелязана','фактури са отбелязани')+' като платени '+WAY[v.w]+'.';});toast(D.length===1&&!v.r?'Отбелязано: '+WAY[v.w]+'.':v.r&&v.w!=='diff'?wayTxt(same.p,same.dir,v.w):pl(D.length,'фактура е отбелязана','фактури са отбелязани')+': '+WAY[v.w]+'.',true);};}
+function offset(D){const P=D.filter(d=>d.rem>0).sort((a,b)=>a.date<b.date?-1:1),N=D.filter(d=>d.rem<0).sort((a,b)=>a.date<b.date?-1:1);if(!P.length||!N.length){toast('За прихващане избери документи в двете посоки: например фактура и кредитно известие.');return;}
+  if(new Set(D.map(d=>d.p.id)).size>1){toast('Прихващане се прави само между документи на един партньор.');return;}
+  const t=Math.min(sum(P,d=>d.rem),-sum(N,d=>d.rem));const take=(L,s)=>{let r=t;const o=[];for(const d of L){if(!r)break;const a=Math.min(Math.abs(d.rem),r);o.push({doc:d.id,amt:s*a});r-=a;}return o;};const items=[...take(P,1),...take(N,-1)];
+  commit('Прихванати са '+fm(t)+' €.',()=>{st.sett.push({id:E.uid('t'),kind:'offset',date:today(),mv:'',items,conf:3,why:'прихванато от теб'});sel.clear();});}
+function openFind(id){const d=A.byId.get(id);if(!d)return;const sg=Math.sign(d.rem);const F=q=>{const f=E.fold(q),c=E.cents(q);return st.moves.filter(m=>Math.sign(m.amt)===sg&&(m.left||m.cat)&&!(m.S&&!m.left)&&m.cat!=='own').map(m=>{let s=0;if(m.pp===d.p)s+=50;else{const v=E.sim(E.nameKey(m.name),E.nameKey(d.p.name));if(v>.5)s+=v*(v>.65?56:30);}if(Math.abs((m.left||m.amt)-d.rem)<=100)s+=40;const l=E.dayN(m.date)-E.dayN(d.date);if(l>=-3&&l<=60)s+=10;if(l<-30||l>250)s-=20;if(m.cat)s-=12;if(q)s=(E.fold(m.name+' '+m.reason).includes(f)||(c&&Math.abs(m.amt)===Math.abs(c)))?100-Math.abs(l)/100:0;return {m,s};}).filter(x=>x.s>=38).sort((a,b)=>b.s-a.s).slice(0,25).map(x=>x.m);};
+  dlg('<h2>Плащане за '+(numOf(d)?'№ '+esc(numOf(d)):'фактура от '+fd(d.date))+', '+esc(d.p.name)+', '+fm(leftOf(d))+' €</h2><input type="search" id="fpq" style="width:100%" placeholder="Търси в банката по име, основание или сума" aria-label="Търси в банката"><div id="fp" class="wrap" style="max-height:420px;overflow:auto"></div>');
+  const draw=()=>{const L=F($('#fpq').value.trim());$('#fp').innerHTML=L.length?'<table><tbody>'+L.map(m=>'<tr><td class="nw">'+fd(m.date)+'<span class="sub">'+esc(m.acc)+'</span></td><td><b>'+esc(m.name)+'</b><span class="sub">'+esc(m.reason.replace(/<br\/?>/g,', '))+'</span></td><td class="num">'+fm(m.amt)+(m.S?'<span class="sub">свободни '+fm(m.left)+'</span>':'')+'</td><td><button class="btn s p" data-a="pickmv" data-id="'+m.id+'" data-doc="'+d.id+'">Това е</button></td></tr>').join('')+'</tbody></table>':'<div class="empty">Няма подходящо свободно плащане в банката. Ако е платена в брой, отбележи я от фактурата.</div>';};$('#fpq').addEventListener('input',draw);draw();}
+
+const ACT={
+  go:d=>go(d.v),undo:()=>doUndo(),close:()=>closeDlg(),
+  sort:d=>{const s=TS[d.t];if(s.k===d.k)s.d=-s.d;else{s.k=d.k;s.d=1;}render();},more:d=>{TS[d.t].n+=500;render();},
+  partner:d=>{const p=A.P.get(d.id);V.pnode=p?[...p.nodes]:null;V.pid=d.id;go('partner');},parf:d=>{V.par.f=d.f;render();},
+  invf:d=>{invFilter(d.dir).f=d.f;sel.clear();if(view!==d.dir)go(d.dir);else render();},bankf:d=>{V.bank.f=d.f;V.bank.cat='';if(view!=='bank')go('bank');else render();},
+  report:d=>{V.rep.id=d.id;if(view!=='reports')go('reports');else{render();scrollTo(0,0);}},per:d=>{V.rep.a=d.from;V.rep.b=d.to;render();},print:()=>{const s=TS['rep_'+V.rep.id];if(s){s.n=1e6;render();}window.print();},
+  doc:d=>openDoc(d.id),alloc:d=>openAlloc(d.id),findpay:d=>openFind(d.id),pickmv:d=>openAlloc(d.id,d.doc),
+  cash:d=>openCash(d.ids==='sel'?[...sel]:[d.ids]),dsave:()=>dlgSave&&dlgSave(),
+  selall:(d,e)=>{const on=e.checked;$$('[data-sel]').forEach(c=>{c.checked=on;on?sel.add(c.dataset.sel):sel.delete(c.dataset.sel);});updBulk();},selclr:()=>{sel.clear();render();},
+  offset:()=>offset([...sel].map(i=>A.byId.get(i)).filter(d=>d&&d.left)),offp:()=>offset(curP().docs.filter(d=>d.left)),
+  ok:d=>{const m=A.mvId.get(d.id);commit('Потвърдено.',()=>{lock(m.S);});},
+  no:d=>{const m=A.mvId.get(d.id);commit('Отхвърлено. Няма да го предлагам пак.',()=>{m.S.items.forEach(i=>st.rejects[m.id+'|'+i.doc]=1);});},
+  okall:()=>{const L=bankRows().filter(BF[V.bank.f][1]).filter(m=>m.st==='check');commit('Потвърдени са '+L.length+'.',()=>{L.forEach(m=>lock(m.S));});},
+  alsave:()=>{const m=AL.m,it=[...AL.it.entries()].filter(x=>x[1]);const tot=sum(it,x=>x[1]);if(!it.length)return;if(Math.sign(tot)!==Math.sign(m.amt)||Math.abs(tot)>Math.abs(m.amt)+st.set.diff){toast('Разнесената сума е повече от плащането. Намали сумата на някоя фактура.');return;}
+    const mem=$('#alm')&&$('#alm').checked,p=A.byId.get(it[0][0]).p;closeDlg();commit('Разнесено.',()=>{st.sett=st.sett.filter(s=>s.mv!==m.id);m.cat0='';it.forEach(([d])=>delete st.rejects[m.id+'|'+d]);st.sett.push({id:E.uid('t'),kind:'bank',date:m.date,mv:m.id,items:it.map(([doc,amt])=>({doc,amt})),conf:3,why:'разнесено от теб'});if(mem)st.merges.push([nodeP(p),nodeM(m),m.name,p.name]);});},
+  alclr:()=>{const m=AL.m;closeDlg();commit('Разнасянето е махнато.',()=>{if(m.S)m.S.items.forEach(i=>st.rejects[m.id+'|'+i.doc]=1);st.sett=st.sett.filter(s=>s.mv!==m.id);});},
+  alcat:()=>{const m=AL.m,c=$('#alcat').value;if(!c){toast('Избери вид от списъка.');return;}const all=$('#alall')&&$('#alall').checked;closeDlg();let n=0;commit('',()=>{if(m.S)m.S.items.forEach(i=>st.rejects[m.id+'|'+i.doc]=1);st.sett=st.sett.filter(s=>s.mv!==m.id);const sg=Math.sign(m.amt);if(all){const k=E.nameKey(m.name),r=k?{key:k,name:m.name,sign:sg,cat:c}:{text:m.reason.toUpperCase().replace(/[\d\/.]+.*$/,'').trim(),sign:sg,cat:c};st.rules=st.rules.filter(x=>!(x.key===r.key&&x.text===r.text&&x.sign===sg));st.rules.unshift(r);m.cat0='';if(!r.key&&!r.text)m.cat0=c;}else m.cat0=c;});n=st.moves.filter(x=>x.cat===c).length;toast(E.CATS[c]+': общо '+n+' движения.',true);},
+  catclr:()=>{const m=AL.m;closeDlg();commit('Видът е махнат.',()=>{m.cat0='-';});},
+  mkdoc:d=>{const m=A.mvId.get(d.id),n=m.miss[0]||'';const num=m.amt>0&&/^\d{4}$/.test(n)?'100000'+n:n;docForm({dir:m.amt>0?'out':'in',type:'Фактура',num,date:m.R.dates[0]||m.date,due0:'',vin:m.pp.vin||'',name:m.pp.docs.length?m.pp.name:m.name,total:Math.abs(m.left||m.amt),net:null,vat:null,note:'въведена от банково плащане'},'Липсваща фактура',x=>{closeDlg();commit('Фактурата е добавена.',()=>{E.addDocs(st,[x],'');});});},
+  newdoc:d=>docForm({dir:d.dir,type:'Фактура',num:'',date:today(),due0:'',vin:'',name:'',total:'',net:'',vat:'',note:''},'Нова фактура',x=>{let r;closeDlg();commit('Фактурата е добавена.',()=>{r=E.addDocs(st,[x],'');});if(r&&!r.add)toast('Такава фактура вече има.');}),
+  editdoc:d=>{const x=A.byId.get(d.id);docForm(x,'Редакция',n=>{closeDlg();commit('Записано.',()=>{Object.assign(x,n);});});},
+  deldoc:d=>{closeDlg();commit('Фактурата е изтрита.',()=>{napForget([d.id]);st.docs=st.docs.filter(x=>x.id!==d.id);});},deldocs:()=>{const n=sel.size;commit(pl(n,'изтрита фактура','изтрити фактури')+'.',()=>{napForget([...sel]);st.docs=st.docs.filter(x=>!sel.has(x.id));sel.clear();});},
+  unpay:d=>{const x=A.byId.get(d.id),p=x.pays[+d.i];closeDlg();commit('Плащането е махнато от фактурата.',()=>{const s=p.s;if(s.mv)st.rejects[s.mv+'|'+x.id]=1;else if(s.kind==='offset'){const c=s.items.find(i=>A.byId.get(i.doc).total<0),f=s.items.find(i=>A.byId.get(i.doc).total>0);if(c&&f)st.rejects[c.doc+'|'+f.doc]=1;}else{st.rejects['way|'+x.id]=1;}
+      if(!s.auto){const q=st.sett.find(y=>y.id===s.id);if(q){if(q.kind==='offset')q.items=[];else q.items=q.items.filter(i=>i.doc!==x.id);}}});},
+  way:d=>{const p=A.P.get(d.id);const w=d.w;commit(wayTxt(p,d.dir,w),()=>{setWay(p,d.dir,w);});},
+  wayall:d=>{const g=guessCash().filter(x=>x.dir===d.dir);commit(g.length+' партньори са запомнени: в брой.',()=>{g.forEach(x=>setWay(x.p,x.dir,'cash'));});},
+  merge:()=>{const p=curP();dlg('<h2>„'+esc(p.name)+'“ е същият като…</h2><input type="search" id="mq" placeholder="Търси партньор" aria-label="Търси партньор"><div id="ml" class="wrap" style="max-height:380px;overflow:auto"></div>',1);const draw=()=>{const q=E.fold($('#mq').value),k=E.nameKey(p.name);const L=[...A.P.values()].filter(x=>x!==p&&(q?[...x.names.keys()].some(n=>E.fold(n).includes(q)):true)).map(x=>({x,s:E.sim(E.nameKey(x.name),k)})).sort((a,b)=>b.s-a.s).slice(0,15);$('#ml').innerHTML='<table><tbody>'+L.map(({x})=>'<tr><td>'+esc(x.name)+'<span class="sub">'+(x.vin?esc(x.vin)+', ':'')+x.docs.length+' фактури, '+x.moves.length+' движения</span></td><td><button class="btn s p" data-a="mergeto" data-id="'+pId(x)+'">Същият е</button></td></tr>').join('')+'</tbody></table>';};$('#mq').addEventListener('input',draw);draw();},
+  mergeto:d=>{const p=curP(),x=A.P.get(d.id);closeDlg();commit('Свързани са.',()=>{st.merges.push([nodeP(x),nodeP(p),p.name,x.name]);V.pnode=[...p.nodes,...x.nodes];});},
+  twin:d=>{const a=A.P.get(d.id),b=A.P.get(d.to);commit(a.name+' е свързан с '+b.name+'.',()=>{st.merges.push([nodeP(b),nodeP(a),a.name,b.name]);});},
+  twinno:d=>{const k=twinKey(A.P.get(d.id).name,A.P.get(d.to).name);commit('Няма да ги предлагам пак.',()=>{(st.nots=st.nots||[]).push(k);});},
+  delmerge:d=>commit('Разделени са.',()=>{st.merges.splice(+d.i,1);}),delrule:d=>commit('Правилото е махнато.',()=>{st.rules.splice(+d.i,1);}),
+  delimp:async d=>{const x=st.imports.find(i=>i.id===d.id);const n=st.docs.filter(q=>q.imp===d.id).length+st.moves.filter(q=>q.imp===d.id).length;if(await ask('Да махна ли този файл?','„'+esc(x.name)+'“ и '+n+' записа, качени с него, ще се премахнат. Може да се върне веднага след това.',[[1,'Махни'],[0,'Отказ']]))commit('Файлът е махнат.',()=>{st.docs=st.docs.filter(q=>q.imp!==d.id);st.moves=st.moves.filter(q=>q.imp!==d.id);st.imports=st.imports.filter(q=>q.id!==d.id);const M=new Set(st.moves.map(m=>m.id));st.sett=st.sett.filter(s=>!s.mv||M.has(s.mv));results=[];});},
+  remind:()=>{const p=curP(),L=p.docs.filter(d=>d.dir==='out'&&d.left).sort((a,b)=>a.date<b.date?-1:1);const t='Здравейте,\n\nПо наши данни към '+fd(today())+' следните документи не са уредени:\n\n'+L.map(d=>'• '+(d.total<0?'Кредитно известие':'Фактура')+(numOf(d)?' № '+numOf(d):'')+' от '+fd(d.date)+': '+fm(leftOf(d))+' €').join('\n')+'\n\nОбщо: '+fm(sum(L,leftOf))+' €\n\nМоля да ги платите или да ни пишете, ако при вас е различно. Ако вече сте платили, не обръщайте внимание на това писмо.\n\nПоздрави,\n'+(st.set.firm||'');
+    dlg('<h2>Напомняне за '+esc(p.name)+'</h2><textarea id="rt" rows="14" style="width:100%" aria-label="Текст">'+esc(t)+'</textarea><div class="foot"><button class="btn p" data-a="copyt">Копирай</button></div>',1);},
+  copyt:async()=>{const t=$('#rt');try{await navigator.clipboard.writeText(t.value);}catch(e){t.select();document.execCommand('copy');}closeDlg();toast('Копирано. Постави го в имейл или съобщение.');},
+  backup:()=>openArchive(),
+  wipe:async()=>{if(await ask('Да изчистя ли всичко?','Ще се премахнат '+st.docs.length+' фактури, '+st.moves.length+' движения и всички запомнени неща. Преди това ще се свали архив.',[[1,'Свали архив и изчисти'],[0,'Отказ']])){await saveArchive('');commit('Изчистено.',()=>{const s=st.set;st=DEF();st.set=s;st.backupAt=today();results=[];sel.clear();});napSeen='';napSync(true);}},
+  arhno:()=>arhDo(''),napoff:()=>{commit(st.set.napOff?'Връзката е включена.':'Връзката е изключена.',()=>{st.set.napOff=st.set.napOff?0:1;});napSeen='';napSync();},napkeep:()=>napGone(0),naprm:()=>napGone(1),ocrgo:()=>ocrRun(),ocrre:d=>{ocrQ[+d.i].s='wait';ocrQ[+d.i].err='';render();ocrRun();},ocrrm:d=>{ocrQ.splice(+d.i,1);render();},
+  stgadd:d=>stgAdd([d.id]),stgall:()=>stgAdd(st.staged.filter(x=>x.date&&!x.fx).map(x=>x.id)),stgrm:d=>commit('Махната.',()=>{st.staged=st.staged.filter(x=>x.id!==d.id);}),
+  stgedit:d=>{const x=st.staged.find(q=>q.id===d.id);docForm(x,'Поправка',n=>{closeDlg();commit('Записано.',()=>{const y=st.staged.find(q=>q.id===d.id);Object.assign(y,n,{fx:''});});});},
+  xinv:d=>{if(!hasX())return;const L=invRows(d.dir).filter(INVF[invFilter(d.dir).f][1]).sort((a,b)=>a.date<b.date?-1:1);wbSave([[d.dir==='out'?'Издадени':'Получени',invSheet(d.dir,L)]],d.dir==='out'?'izdadeni':'polucheni');},
+  xbank:()=>{if(!hasX())return;const L=bankRows().filter(BF[V.bank.f][1]).sort((a,b)=>a.date<b.date?-1:1);wbSave([['Банка',sheet('Банкови движения',[['Дата','d'],['Сметка','t'],['Партньор','t'],['IBAN','t'],['Основание','t'],['Влезли','m'],['Излезли','m'],['Разнесено към','t'],['Вид','t'],['Неразнесено','m']],L.map(m=>({c:[m.date,m.acc,m.name,m.iban,m.reason.replace(/<br\/?>/g,', '),m.amt>0?m.amt:'',m.amt<0?-m.amt:'',m.S?m.S.items.map(i=>numOf(A.byId.get(i.doc))||'фактура от '+fd(A.byId.get(i.doc).date)).join(', '):'',m.cat?E.CATS[m.cat]:'',m.st==='nodoc'?0:Math.abs(m.left)]})),null,firmP()+'евро')]],'banka');},
+  xrep:()=>{if(!hasX())return;const R=repBy(V.rep.id);wbSave([[R.t,repSheet(R,V.rep)]],'spravka_'+R.id);},
+  xall:()=>{if(!hasX())return;const S=[];REP.forEach(r=>{if(Array.isArray(r)||r.hid)return;const x=r.f({});if(x.rows.length)S.push([r.t,repSheet(r,{})]);});S.push(['Издадени фактури',invSheet('out',st.docs.filter(d=>d.dir==='out').sort((a,b)=>a.date<b.date?-1:1))],['Получени фактури',invSheet('in',st.docs.filter(d=>d.dir==='in').sort((a,b)=>a.date<b.date?-1:1))]);wbSave(S,'vsichki_spravki');},
+  xled:()=>{if(!hasX())return;const p=curP(),T=ledger(p);wbSave([['Извлечение',sheet('Извлечение: '+p.name,[['Дата','d'],['Документ или плащане','t'],['Той дължи (+) / ние дължим (−)','m'],['Салдо','m']],T.map(x=>({c:[x.date,x.t,x.a,x.s]})),null,firmP()+'към '+fd(today())+' · евро')]],'izvlechenie');}
+};
+function stgAdd(ids){const L=st.staged.filter(x=>ids.includes(x.id));if(L.some(x=>x.fx||!x.date)){toast('Поправи първо валутата или датата.');return;}let r;commit('',()=>{r=E.addDocs(st,L.map(({id,file,fx,...d})=>d),'');st.staged=st.staged.filter(x=>!ids.includes(x.id));});toast(r.add+' добавени'+(r.dup+r.upd?', '+(r.dup+r.upd)+' вече ги имаше':'')+'.',true);}
+let qT=0;const later=f=>{clearTimeout(qT);qT=setTimeout(f,220);};
+const CHG={
+  files:(d,e)=>{const f=[...e.files];e.value='';handleFiles(f);},
+  invq:(d,e)=>{invFilter(d.dir).q=e.value;later(render);},inva:(d,e)=>{invFilter(d.dir).a=e.value;render();},invb:(d,e)=>{invFilter(d.dir).b=e.value;render();},
+  bq:(d,e)=>{V.bank.q=e.value;later(render);},bacc:(d,e)=>{V.bank.acc=e.value;render();},bs:(d,e)=>{V.bank.s=e.value;render();},bcat:(d,e)=>{V.bank.cat=e.value;render();},ba:(d,e)=>{V.bank.a=e.value;render();},bb:(d,e)=>{V.bank.b=e.value;render();},
+  pq:(d,e)=>{V.par.q=e.value;later(render);},ra:(d,e)=>{V.rep.a=e.value;render();},rb:(d,e)=>{V.rep.b=e.value;render();},rd:(d,e)=>{V.rep.d=e.value===today()?'':e.value;render();},
+  way:(d,e)=>ACT.way({id:d.id,dir:d.dir,w:e.value}),
+  term:(d,e)=>{const p=curP(),v=e.value===''?'':Math.max(0,Math.min(365,+e.value||0));commit('Срокът е записан.',()=>{setPref(p,{[d.dir==='out'?'termOut':'termIn']:v});});},
+  set:(d,e)=>{const k=d.k,v=e.value;commit('Записано.',()=>{if(k==='own'){st.set.own=v.split(',').map(x=>x.trim()).filter(Boolean);if(!st.set.firm)st.set.firm=st.set.own[0]||'';}else if(k==='firm')st.set.firm=v.trim();else if(k==='cashLimit'||k==='diff'){const c=E.cents(v);if(c===null||c<0)return false;st.set[k]=c;}else{const n=parseInt(v,10);if(!(n>=0))return false;st.set[k]=n;}});},
+  key:(d,e)=>{try{localStorage.setItem('ocr_api_key',e.value.trim());}catch(x){}},
+  restore:async(d,e)=>{const f=e.files[0];e.value='';if(f)await restoreFile(f);},
+  alq:(d,e)=>{AL.q=e.value;const p=e.selectionStart;later(()=>{if(!$('#al'))return;drawAl();const q=$('#q-al');q.focus();q.setSelectionRange(p,p);});},
+  alc:(d,e)=>{alSet(A.byId.get(d.id),e.checked);drawAl();},
+  ala:(d,e)=>{const x=A.byId.get(d.id),c=E.cents(e.value.replace('−','-'));if(c===null||c===0){toast('Въведи сума.');drawAl();return;}const v=x.dir==='out'?c:-c,av=AL.avail(x);if(Math.sign(v)!==Math.sign(av)||Math.abs(v)>Math.abs(av)+st.set.diff){toast('По тази фактура остават '+fm(Math.abs(av))+' €.');drawAl();return;}AL.it.set(d.id,v);drawAl();}
+};
+document.addEventListener('click',e=>{const s=e.target.closest('[data-sel]');if(s){s.checked?sel.add(s.dataset.sel):sel.delete(s.dataset.sel);updBulk();return;}const b=e.target.closest('[data-a]');if(!b||b.disabled)return;if(b.tagName!=='INPUT')e.preventDefault();const f=ACT[b.dataset.a];if(f)f(b.dataset,b);});
+const TYPING=new Set(['invq','bq','pq','alq']);
+document.addEventListener('input',e=>{const c=e.target.dataset&&e.target.dataset.c;if(TYPING.has(c))CHG[c](e.target.dataset,e.target);});
+document.addEventListener('change',e=>{const c=e.target.dataset&&e.target.dataset.c;if(c&&!TYPING.has(c))CHG[c](e.target.dataset,e.target);});
+document.addEventListener('submit',e=>{e.preventDefault();if(dlgSave)dlgSave();});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest&&e.target.closest('#df,#cf')&&e.target.tagName==='INPUT'){e.preventDefault();dlgSave&&dlgSave();}});
+['dragover','drop','dragleave'].forEach(t=>document.addEventListener(t,e=>{if(!e.dataTransfer||![...e.dataTransfer.types].includes('Files'))return;e.preventDefault();const z=$('#drop');z&&z.classList.toggle('on',t==='dragover');if(t==='drop')handleFiles(e.dataTransfer.files);}));
+
+(async()=>{
+  try{const o=await DB.get('state');if(o){st=hydrate(o);saveState='Заредено';}else saveState='Нови данни';navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{});}catch(e){saveState='⚠ Браузърът не позволява запис';}
+  recalc();const h=location.hash.slice(1);if(NAV.some(n=>n&&n[0]===h))view=h;render();napSync(true);
+})();
+</script>
+</body>
+</html>
