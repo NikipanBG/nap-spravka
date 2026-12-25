@@ -179,7 +179,7 @@ function iso(v){
   if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Date.UTC(1899,11,30)+Math.floor(v)*864e5);return d.toISOString().slice(0,10);}
   const s=String(v).trim();let m;
   if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
-  if(m=s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4}|\d{2})(?!\d)/)){const y=m[3].length===2?'20'+m[3]:m[3];if(+m[2]<1||+m[2]>12||+m[1]<1||+m[1]>31)return '';return y+'-'+pad(m[2])+'-'+pad(m[1]);}
+  if(m=s.match(/^(\d{1,2})[.,\/-]\s?(\d{1,2})[.,\/-]\s?(\d{4}|\d{2})(?!\d)/)||s.match(/^(\d\d)[.,\/-](\d\d)(20\d\d)$/)||s.match(/^(\d\d)(\d\d)[.,\/-](20\d\d)$/)){const y=m[3].length===2?'20'+m[3]:m[3];if(+m[2]<1||+m[2]>12||+m[1]<1||+m[1]>31)return '';return y+'-'+pad(m[2])+'-'+pad(m[1]);}
   if(m=s.match(/^(20\d\d)(\d\d)(\d\d)$/))return m[1]+'-'+m[2]+'-'+m[3];
   return '';
 }
@@ -968,17 +968,21 @@ const napKey=d=>(E.vinKey(d.vin)||E.nameKey(d.name))+'|'+E.digits(d.num)+(d.type
 // Ред от НАП Справка → документ. Протоколите и митническите декларации не са дълг към доставчик, затова не се вземат.
 function napDoc(r){
   const type=E.docType(r.doctype);if(type==='Протокол'||type==='МД')return {no:'skip'};
-  const date=E.iso(r.date),base=E.cents(r.base),vop=/vop|воп/i.test(r.doctype||'');
+  if(/^\d\d[A-Z]{2}[A-Z0-9]{14}$/i.test(String(r.docnum||'').trim()))return {no:'skip'}; // номер на митническа декларация, записана като фактура
+  const date=E.iso(r.date),base=E.cents(r.base),dds=E.cents(r.vat)||0;
+  // фирма от друга държава с начислени 20% ДДС: данъкът се самоначислява и не се плаща на доставчика
+  const far=/^(?!BG)[A-Z]{2}\w*\d/i.test(String(r.vin||'').trim())&&dds&&base&&Math.abs(dds-base*.2)<=Math.abs(base)*.005;
+  const vop=/vop|воп/i.test(r.doctype||'')||far;
   if(!E.digits(r.docnum)||!(String(r.name||'').trim()||E.vinKey(r.vin))||!date||base===null)return {no:'part'};
-  return {d:E.mkDoc({dir:'in',num:r.docnum,date,name:r.name||r.vin,vin:r.vin,type,net:base,vat:vop?0:E.cents(r.vat)??0,total:null,pay:E.payWay(r.payment),payDate:E.iso(r.paydate),period:String(r.period||'').replace(/\D/g,''),note:[vop?'ВОП':'',r.comment].filter(Boolean).join(' ')})};
+  return {d:E.mkDoc({dir:'in',num:r.docnum,date,name:r.name||r.vin,vin:r.vin,type,net:base,vat:vop?0:dds,total:null,pay:E.payWay(r.payment),payDate:E.iso(r.paydate),period:String(r.period||'').replace(/\D/g,''),note:[vop&&!/^\s*(vop|воп)/i.test(r.comment||'')?'ВОП':'',r.comment].filter(Boolean).join(' ')}),noVat:vop&&dds?1:0};
 }
 const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36);};
 const napSig=d=>hash([d.num,d.date,d.name,d.vin,d.type,d.net,d.vat,d.total,d.pay,d.payDate,d.note].join('~'));
-let napSeen='',napInfo={n:0,part:0,skip:0,gone:[],diff:[]};
-function napRead(){const out=new Map();let part=0,skip=0;const R=napList(NAPK);R.forEach(r=>{const x=napDoc(r);if(x.no==='part')part++;else if(x.no)skip++;else{const k=napKey(x.d);if(!out.has(k))out.set(k,x.d);}});return {M:out,part,skip,n:R.length};}
+let napSeen='',napInfo={n:0,part:[],skip:0,noVat:0,gone:[],diff:[]};
+function napRead(){const out=new Map();let skip=0,noVat=0;const part=[],R=napList(NAPK);R.forEach(r=>{const x=napDoc(r);if(x.no==='part')part.push([r.docnum||'без номер',r.name||'']);else if(x.no)skip++;else{noVat+=x.noVat;const k=napKey(x.d);if(!out.has(k))out.set(k,x.d);}});return {M:out,part,skip,noVat,n:R.length};}
 // Прехвърля въведеното в НАП Справка. Връща колко са новите и променените.
 function napApply(){
-  const {M,part,skip,n}=napRead(),no=new Set(st.napSkip||[]);let add=0,upd=0;
+  const {M,part,skip,noVat,n}=napRead(),no=new Set(st.napSkip||[]);let add=0,upd=0;
   const at=new Map();st.docs.forEach(d=>{if(d.nap)at.set(d.nap,d);});
   const orph=st.docs.filter(d=>d.nap&&d.napOwn&&!M.has(d.nap));const fresh=[];
   const put=(x,d,k,sg)=>{if(x.napOwn){Object.assign(x,{num:d.num,date:d.date,name:d.name,vin:d.vin,type:d.type,net:d.net,vat:d.vat,total:d.total,pay:d.pay,payDate:d.payDate,note:d.note});}else{x.pay=d.pay;x.payDate=d.payDate;}x.nap=k;x.napV=sg;};
@@ -992,7 +996,7 @@ function napApply(){
   let fa=0;const A1=[];napList(NAPA).forEach(r=>{const x=napDoc(r);if(x.d&&!no.has(napKey(x.d)))A1.push(x.d);});
   if(A1.length)fa=E.addDocs(st,A1,'napA').add;
   const df=st.docs.filter(d=>d.nap&&!d.napOwn&&M.has(d.nap)&&Math.abs(M.get(d.nap).total-d.total)>2);
-  napInfo={n,part,skip,diff:df.map(d=>[d.id,M.get(d.nap).total]),gone:M.size?orph.map(d=>d.id):[]};
+  napInfo={n,part,skip,noVat,diff:df.map(d=>[d.id,M.get(d.nap).total]),gone:M.size?orph.map(d=>d.id):[]};
   return {add,upd,fa};
 }
 let napT=0;
@@ -1014,7 +1018,8 @@ function napGone(rm){const ids=new Set(napInfo.gone);napInfo.gone=[];commit(rm?p
 function napCard(){
   const x=napInfo,on=!st.set.napOff,here=st.docs.filter(d=>d.nap).length;
   return '<div class="card"><h2>НАП Справка</h2><p>'+(on?(x.n?'Въведеното в НАП Справка на този компютър влиза тук само, заедно с начина на плащане. Сега са '+here+' от '+pl(x.n,'ред','реда')+'.':'Когато въведеш получена фактура в НАП Справка на този компютър, тя се появява и тук. Сега там няма въведени.'):'Връзката е изключена. Въведеното в НАП Справка не влиза тук.')+'</p>'
-    +(on&&x.part?'<p class="sub">'+pl(x.part,'ред чака','реда чакат')+' да се попълнят номер, дата, фирма и основа.</p>':'')
+    +(on&&x.part.length?'<p class="sub"><b>'+pl(x.part.length,'ред чака','реда чакат')+'</b> да се попълнят номер, дата, фирма и основа: '+x.part.slice(0,8).map(([a,b])=>'№ '+esc(a)+(b?' '+esc(b):'')).join('; ')+(x.part.length>8?' и още '+(x.part.length-8):'')+'.</p>':'')
+    +(on&&x.noVat?'<p class="sub">При '+pl(x.noVat,'фактура','фактури')+' от чужбина ДДС не се брои за дълг, защото се самоначислява и не се плаща на доставчика.</p>':'')
     +(on&&x.skip?'<p class="sub">'+pl(x.skip,'протокол или митническа декларация не се взема, защото не е','протокола и митнически декларации не се вземат, защото не са')+' дълг към доставчик.</p>':'')
     +(on&&x.diff.length?'<p class="sub"><b>При '+pl(x.diff.length,'фактура','фактури')+' сумата в НАП Справка е друга</b> (тук / там): '+x.diff.slice(0,6).map(([id,t])=>{const d=A.byId.get(id);return d?'<button class="lnk" data-a="doc" data-id="'+id+'">№ '+esc(d.num)+'</button> '+fm(d.total)+' / '+fm(t):'';}).filter(Boolean).join('; ')+'.</p>':'')
     +(on&&x.gone.length?'<div class="msg w" style="margin:10px 0 0"><b>'+pl(x.gone.length,'фактура вече я няма','фактури вече ги няма')+' в НАП Справка.</b> Да се махнат ли и тук? <span class="acts" style="margin-top:8px"><button class="btn s" data-a="napkeep">Остави ги</button><button class="btn s d" data-a="naprm">Махни ги</button></span></div>':'')
