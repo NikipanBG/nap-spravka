@@ -816,7 +816,7 @@ function clearUndo(){undoStack=[];showUndo();}
 window.addEventListener('DOMContentLoaded',()=>{
   pdLoad();
   loadSales();
-  loadFromStorage(); renderEntry(); updateArchiveInfo();
+  loadFromStorage(); renderEntry(); updateArchiveInfo(); takePayDates();
   pdMergeAll();
   initOcr();
 });
@@ -854,6 +854,23 @@ function loadFromStorage(){
   updateAcctInfo();
   renderFileStrips();
 }
+// ── Дати на плащане от „Разплащания“ (същият сайт, същият браузър) ──
+// Попълва само редове, в които датата не е пипана тук след последното прехвърляне. Има „Върни“.
+const RP_KEY='razpl_dati_v1';
+function takePayDates(raw){
+  let o=null;try{o=JSON.parse(raw||localStorage.getItem(RP_KEY)||'null');}catch(e){}
+  if(!o||!Array.isArray(o.rows)||!o.rows.length)return;
+  // редовете се четат отново от паметта, защото друг отворен прозорец може да е добавил нови
+  try{const s=localStorage.getItem(SK);if(s)entryData=JSON.parse(s);}catch(e){}
+  const key=r=>[r.vin,r.docnum,r.doctype,r.date,r.base].map(v=>String(v??'').trim()).join('|');
+  const M=new Map(o.rows.map(x=>[x.k,x])),ch=new Map();
+  entryData.forEach(r=>{const k=key(r),x=M.get(k);if(!x||typeof x.d!=='string')return;const cur=String(r.paydate||'').trim();if(cur!==x.was||cur===x.d)return;ch.set(k,[cur,x.d]);r.paydate=x.d;});
+  try{localStorage.removeItem(RP_KEY);}catch(e){}
+  renderEntry();if(!ch.size)return;
+  autoSave();showEntryMsg('✓ От „Разплащания“ са записани '+ch.size+(ch.size===1?' дата':' дати')+' на плащане.','ok');
+  offerUndo('Записани са '+ch.size+(ch.size===1?' дата':' дати')+' на плащане от „Разплащания“',()=>{entryData.forEach(r=>{const c=ch.get(key(r));if(c&&String(r.paydate||'').trim()===c[1])r.paydate=c[0];});renderEntry();autoSave();});
+}
+window.addEventListener('storage',e=>{if(e.key===RP_KEY&&e.newValue)takePayDates(e.newValue);});
 function clearStorage(){
   guardClear(doClearStorage,'Нулиране на всички данни','Ще се изтрият НАП + Файл Б + извлечените фактури от браузъра. Това действие е необратимо.');
 }
