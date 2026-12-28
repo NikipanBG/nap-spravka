@@ -749,6 +749,27 @@ let dlgSave=null;
 // ── Прозорец на показалеца за графиките ──
 document.addEventListener('pointermove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');let p=$('.tip');if(!t){p&&p.remove();return;}if(!p){p=document.createElement('div');p.className='tip';document.body.append(p);}p.textContent=t.dataset.tip;const w=p.offsetWidth;p.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX+14))+'px';p.style.top=(e.clientY+18+p.offsetHeight>innerHeight?e.clientY-p.offsetHeight-10:e.clientY+18)+'px';});
 
+// ── НАТИСКАНЕТО НЕ СЕ ГУБИ ──
+// Пишеш в поле и веднага натискаш бутон: полето се записва, екранът се прерисува и браузърът не праща натискането,
+// защото бутонът под мишката вече е нов. Тук то се довършва върху новия, а ако е поле, курсорът отива в него.
+(()=>{
+  const SEL='button,summary,[data-a],[data-sel],input,select',TXT=/^(text|number|date|search|select-one)$/,on=e=>e.target instanceof Element?e.target.closest(SEL):null;
+  const sig=b=>[b.tagName,b.type,b.id,b.name,b.getAttribute('aria-label'),JSON.stringify(b.dataset),b.dataset.a?'':b.textContent.trim()].join('|');
+  let p=null;
+  addEventListener('mousedown',e=>{const b=e.button===0?on(e):null;p=b?{b,s:sig(b),x:e.clientX,y:e.clientY}:null;},true);
+  addEventListener('mouseup',e=>{
+    const q=p;p=null;if(!q||e.button!==0||Math.hypot(e.clientX-q.x,e.clientY-q.y)>8)return; // влачене = отказ
+    let got=false;const h=c=>{const b=on(c);if(b&&(b===q.b||sig(b)===q.s))got=true;};
+    addEventListener('click',h,true);
+    setTimeout(()=>{
+      removeEventListener('click',h,true);if(got&&(q.b.isConnected||!TXT.test(q.b.type)))return;
+      const top=$$('dialog[open]').pop()||document,b=q.b.isConnected?q.b:$$(SEL,top).find(x=>x.getClientRects().length&&sig(x)===q.s);
+      if(!b||b.disabled)return;
+      if(TXT.test(b.type)){if(document.activeElement!==b){b.focus();b.select&&b.select();}}else if(b.type!=='file')b.click();
+    },0);
+  },true);
+})();
+
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 const hasX=()=>{if(window.XLSX)return true;toast('Модулът за Excel още не е зареден. Провери интернета и презареди страницата.');return false;};
 
