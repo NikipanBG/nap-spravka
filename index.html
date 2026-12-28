@@ -566,7 +566,7 @@ dialog::backdrop{background:rgba(26,24,20,.5)}
     <label class="w2">Бележка<input type="text" id="f_comment"></label>
   </div>
   <div id="invMsg" aria-live="polite"></div>
-  <div class="foot"><button type="button" class="btn d l" id="invDel" onclick="invDelete()">Изтрий</button><button type="button" class="btn" onclick="invClose()">Отказ</button><button type="button" class="btn" id="invSave" onclick="invSave(false)">Запази</button><button type="button" class="btn btn-primary" id="invNext" onclick="invSave(true)">Запази и въведи следваща</button></div>
+  <div class="foot"><button type="button" class="btn d l" id="invDel" onclick="invDelete()">Изтрий</button><button type="button" class="btn" onclick="invClose()">Отказ</button><button type="button" class="btn" id="invSaveBtn" onclick="invSave(false)">Запази</button><button type="button" class="btn btn-primary" id="invNext" onclick="invSave(true)">Запази и въведи следваща</button></div>
 </form></dialog>
 
 <!-- ПОСТАВЯНЕ ОТ EXCEL -->
@@ -2337,7 +2337,7 @@ function openInv(i,preset,title){
   INV_F.forEach(k=>{$('f_'+k).value=k==='period'?perShow(r.period):k==='base'||k==='vat'?normAmt(r[k]):r[k]||'';});
   $('invT').textContent=row?'Фактура № '+(r.docnum||'без номер'):title||'Нова фактура';
   $('invDel').style.display=row?'':'none';$('invNext').style.display=row||preset?'none':'';
-  $('invSave').className='btn'+(row||preset?' btn-primary':'');$('invSave').textContent='Запази';
+  $('invSaveBtn').className='btn'+(row||preset?' btn-primary':'');$('invSaveBtn').textContent='Запази';
   invTot();invPay();$('invMsg').innerHTML='';
   const m=new Map();
   Object.entries(partnerDir).forEach(([k,n])=>m.set(k,{vin:k,name:n,n:0,d:0}));
@@ -2435,7 +2435,7 @@ function initInv(){
     e.preventDefault();
     if(e.ctrlKey){invSave(!inv.row&&$('invNext').style.display!=='none');return;}
     if(open){(b[Math.max(sugI,0)]).onmousedown(e);return;}
-    const o=[...$('invDlg').querySelectorAll('.form input,.form select,#invNext,#invSave')].filter(x=>x.offsetParent),k=o[o.indexOf(e.target)+1];if(k)k.focus();if(k&&k.select)k.select();
+    const o=[...$('invDlg').querySelectorAll('.form input,.form select,#invNext,#invSaveBtn')].filter(x=>x.offsetParent),k=o[o.indexOf(e.target)+1];if(k)k.focus();if(k&&k.select)k.select();
   });
 }
 
