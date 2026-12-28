@@ -2,7 +2,7 @@
 <html lang="bg">
 <head>
 <meta charset="UTF-8">
-<meta name="ver" content="a3a408b4e6">
+<meta name="ver" content="a2977f9bfe">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>НАП Справка</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4f91'/%3E%3Cpath d='M9 8h14M9 14h14M9 20h8' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -881,7 +881,7 @@ function archReplace(rows){
   renderEntry();autoSave();
   showEntryMsg(`Върнати са ${pl(rows.length,'фактура','фактури')} от архива.`,'ok');
 }
-// ── Събиране на архив с въведеното: влизат само липсващите документи, въведеното тук не се променя и не се трие ──
+// ── Събиране на архив с въведеното: влизат липсващите документи и се попълва само празното; написаното тук не се променя и не се трие ──
 let _archRows=null;
 const ARCH_CMP=[['name','фирма'],['period','период'],['doctype','тип'],['date','дата'],['base','основа'],['vat','ДДС'],['payment','плащане'],['paydate','дата на плащане'],['comment','коментар']];
 const cntDoc=n=>n+(n===1?' документ':' документа');
@@ -898,7 +898,7 @@ function archDiff(a,b){
   return ARCH_CMP.filter(([k])=>v(a,k)!==v(b,k));
 }
 function archPlan(rows){
-  const at=new Map(),add=[],diff=[],maybe=[],seen=new Set();let same=0,twice=0;
+  const at=new Map(),add=[],diff=[],maybe=[],fill=[],done=new Set(),seen=new Set();let same=0,twice=0;
   entryData.forEach(r=>{const k=archKey(r);if(!at.has(k))at.set(k,[]);at.get(k).push(r);});
   const inArch=new Set(rows.map(archKey));
   rows.forEach(x=>{
@@ -906,6 +906,8 @@ function archPlan(rows){
     if(here){
       const best=here.map(y=>({x,y,f:archDiff(y,x)})).sort((a,b)=>a.f.length-b.f.length)[0];
       if(best.f.length)diff.push(best);else same++;
+      // празно тук, а попълнено в архива; сума се взема само ако месецът е в същата валута
+      best.f.forEach(([f])=>{const id=entryData.indexOf(best.y)+'|'+f;if(archTxt(best.y[f])||!archTxt(x[f])||done.has(id)||((f==='base'||f==='vat')&&curOf(best.y.period)!==curOf(x.period)))return;done.add(id);fill.push({y:best.y,f,v:x[f]});});
       return;
     }
     const raw=k+'~'+ARCH_CMP.map(([f])=>archTxt(x[f])).join('~');
@@ -916,10 +918,12 @@ function archPlan(rows){
   // същата дата и основа, но с друг номер или друга фирма: може да е един документ, поправен само на едното място
   add.forEach(x=>{
     const b=parseNum(x.base);if(!b)return;
-    const y=only.find(y=>parseNum(y.base)===b&&archTxt(y.date)===archTxt(x.date)&&(archWho(y)===archWho(x)||(archNum(x)&&archNum(y)===archNum(x))));
+    const is=y=>parseNum(y.base)===b&&archTxt(y.date)===archTxt(x.date)&&(archWho(y)===archWho(x)||(archNum(x)&&archNum(y)===archNum(x)));
+    const y=only.find(is)||entryData.find(is);
     if(y)maybe.push([x,y]);
   });
-  return {add,diff,maybe,same,only,twice};
+  const keep=diff.filter(d=>d.f.some(([f])=>archTxt(d.x[f])&&!fill.some(z=>z.y===d.y&&z.f===f)));
+  return {add,diff,keep,maybe,fill,same,only,twice};
 }
 function archShow(){
   const p=archPlan(_archRows),line=(t,n)=>`<div class="arch-l"><span>${t}</span><b>${n}</b></div>`;
@@ -928,38 +932,49 @@ function archShow(){
   const val=v=>esc(archTxt(v))||'празно';
   document.getElementById('archMsg').innerHTML=
     `<p>В архива има ${cntDoc(_archRows.length)}, а тук са въведени ${entryData.length}.</p>`
-    +line('Липсват тук и ще се добавят',p.add.length)+det('Виж липсващите',p.add.map(one))
+    +line('Липсват тук и ще се добавят',p.add.length-p.maybe.length)+det('Виж липсващите',p.add.filter(x=>!p.maybe.some(m=>m[0]===x)).map(one))
+    +(p.maybe.length?`<div class="msg warn" style="margin:10px 0">${p.maybe.length===1?'Един документ прилича':p.maybe.length+' документа приличат'} на вече ${p.maybe.length===1?'въведен':'въведени'} тук: същата дата и сума, но друг номер или ЕИК.<div class="arch-list">${p.maybe.map(([x,y])=>{const w=archWho(x)!==archWho(y),e=r=>w?' · ЕИК '+(esc(archTxt(r.vin))||'няма'):'';return 'в архива '+one(x)+e(x)+'<br>&nbsp;&nbsp;тук '+one(y)+e(y);}).join('<br>')}</div><label class="ck" style="margin-top:8px"><input type="checkbox" id="archTwin" onchange="archBtn()"> Добави и ${p.maybe.length===1?'него':'тях'}</label></div>`:'')
+    +(p.fill.length?`<div class="arch-l"><label class="ck"><input type="checkbox" id="archFill" checked onchange="archBtn()"> Попълни това, което тук е празно: ${archFillTxt(p.fill)}</label><b>${p.fill.length}</b></div>`:'')
     +line('Вече ги има тук',p.same+p.diff.length)
-    +det(`При ${cntDoc(p.diff.length)} нещо е попълнено различно. Остава написаното тук`,p.diff.map(d=>one(d.y)+'<br>&nbsp;&nbsp;'+d.f.map(([k,n])=>`${n}: тук <b>${val(d.y[k])}</b>, в архива <b>${val(d.x[k])}</b>`).join('; ')))
+    +det(`При ${cntDoc(p.keep.length)} нещо е попълнено различно. Остава написаното тук`,p.keep.map(d=>one(d.y)+'<br>&nbsp;&nbsp;'+d.f.map(([k,n])=>`${n}: тук <b>${val(d.y[k])}</b>, в архива <b>${val(d.x[k])}</b>`).join('; ')))
     +(p.twice?line('Записани два пъти в самия архив, влизат по веднъж',p.twice):'')
     +line('Има ги само тук, не и в архива',p.only.length)+det('Виж ги',p.only.map(one))
-    +(p.maybe.length?`<div class="msg warn" style="margin:10px 0 0">⚠ Провери дали не е един и същ документ, поправен само на едното място:<div class="arch-list">${p.maybe.map(([x,y])=>'в архива '+one(x)+'<br>&nbsp;&nbsp;тук '+one(y)).join('<br>')}</div></div>`:'')
-    +`<p style="margin:12px 0 0"><b>Събери</b> добавя липсващите най-отгоре и не променя нищо друго. Документ, който е изтрит тук, но го има в архива, ще се върне. <b>Замени всичко</b> изтрива въведеното тук и слага архива.</p>`
-    +(p.add.length?'':'<div class="msg ok" style="margin:10px 0 0">Всичко от архива вече го има тук. Няма какво да се добави.</div>');
-  const b=document.getElementById('archAdd');b.style.display=p.add.length?'':'none';b.textContent='Събери (+'+p.add.length+')';
+    +`<p style="margin:12px 0 0"><b>Събери</b> добавя липсващите най-отгоре и не сменя нищо, което е написано тук. Документ, който е изтрит тук, но го има в архива, ще се върне. <b>Замени всичко</b> изтрива въведеното тук и слага архива.</p>`
+    +(p.add.length||p.fill.length?'':'<div class="msg ok" style="margin:10px 0 0">Всичко от архива вече го има тук. Няма какво да се добави.</div>');
+  _archN=[p.add.length-p.maybe.length,p.maybe.length,p.fill.length];archBtn();
   document.getElementById('archModal').classList.add('open');
 }
+let _archN=[0,0,0];
+const archOn=id=>{const e=document.getElementById(id);return !!e&&e.checked;};
+function archFillTxt(l){return ARCH_CMP.map(([k,n])=>[n,l.filter(x=>x.f===k).length]).filter(x=>x[1]).map(([n,c])=>n+' при '+c).join(', ');}
+function archBtn(){
+  const n=_archN[0]+(archOn('archTwin')?_archN[1]:0),f=archOn('archFill')?_archN[2]:0,b=document.getElementById('archAdd');
+  b.style.display=_archN.some(Boolean)?'':'none';b.disabled=!n&&!f;b.textContent=n||!f?'Събери (+'+n+')':'Попълни празното';
+}
 function archChoice(choice){
+  const twin=archOn('archTwin'),fill=archOn('archFill');
   document.getElementById('archModal').classList.remove('open');
   const rows=_archRows;_archRows=null;if(!rows)return;
-  if(choice==='add')archMerge(rows);
+  if(choice==='add')archMerge(rows,twin,fill);
   else if(choice==='replace'){
     const n=archPlan(rows).only.length;
     guardClear(()=>archReplace(rows),'Замяна с архива',`Всички ${entryData.length} реда тук ще бъдат изтрити и заменени с ${rows.length} реда от архива.`+(n?` ${cntDoc(n)} ги няма в архива и ще се ${n===1?'изгуби':'изгубят'}.`:''));
   }
   else showEntryMsg('Архивът не е зареден. Нищо не е променено.','info');
 }
-function archMerge(rows){
-  const p=archPlan(rows),add=p.add;if(!add.length)return;
+function archMerge(rows,twin,fill){
+  const p=archPlan(rows),add=twin?p.add:p.add.filter(x=>!p.maybe.some(m=>m[0]===x)),fl=fill?p.fill:[];if(!add.length&&!fl.length)return;
+  fl.forEach(z=>{z.y[z.f]=z.v;});
   entryData=add.concat(entryData);add.forEach(r=>newRows.add(r));
   resetEntryFilter();
   pdMergeAll();renderEntry();autoSave();
   const wrap=document.querySelector('.me-wrap');if(wrap)wrap.scrollTop=0;
-  const one=add.length===1,txt=(one?'Добавен е ':'Добавени са ')+cntDoc(add.length)+' от архива';
-  showEntryMsg('✓ '+txt+' най-отгоре. '+(p.same+p.diff.length?(p.same+p.diff.length)+' вече ги имаше и не са повторени.':'')+(p.diff.length?' При '+p.diff.length+' нещо е попълнено различно и е оставено написаното тук.':''),'ok');
+  const one=add.length===1,txt=[add.length?(one?'Добавен е ':'Добавени са ')+cntDoc(add.length)+' от архива':'',fl.length?(add.length?'попълнено е празното: ':'Попълнено е празното от архива: ')+archFillTxt(fl):''].filter(Boolean).join(', '),keep=p.keep.length,skip=twin?0:p.maybe.length;
+  showEntryMsg('✓ '+txt+'. '+(p.same+p.diff.length?(p.same+p.diff.length)+' вече ги имаше и не са повторени.':'')+(keep?' При '+keep+' нещо е попълнено различно и е оставено написаното тук.':'')+(skip?' '+(skip===1?'Един документ прилича на вече въведен и не е добавен':skip+' документа приличат на вече въведени и не са добавени')+': '+p.maybe.map(([x])=>'№ '+esc(archTxt(x.docnum))).join(', ')+'.':''),'ok');
   offerUndo(txt,()=>{
     const S=new Set(add);let left=entryData.filter(r=>!S.has(r));
     if(left.length===entryData.length){const J=new Set(add.map(r=>JSON.stringify(r)));left=entryData.filter(r=>!J.has(JSON.stringify(r)));}
+    fl.forEach(z=>{const i=entryData.indexOf(z.y);if(i>=0&&z.y[z.f]===z.v)z.y[z.f]='';});
     entryData=left;renderEntry();autoSave();clearMsg('msgEntry');
   });
 }
@@ -2169,7 +2184,7 @@ function tidyDate(v){
   if(m){const n=new Date(),y=n.getFullYear();let r=mk(m[1],m[2],y);if(r&&new Date(y,+m[2]-1,+m[1])-n>31*864e5)r=mk(m[1],m[2],y-1);return r||s;}
   return s;
 }
-const goodDate=s=>/^\d\d\.\d\d\.\d{4}$/.test(s)&&tidyDate(s)===s;
+const goodDate=s=>/^\d\d\.\d\d\.20\d\d$/.test(s)&&tidyDate(s)===s;
 
 // ══════════════════════════ НАВИГАЦИЯ ══════════════════════════
 let curTab='tab-home';
