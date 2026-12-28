@@ -1261,7 +1261,7 @@ function exportTripleXlsx(){
   if(!tripleRows.length)tripleRows=buildTriple();
   const head=['ВИН','Наименование','Период НАП','Мой период','Период Счет.','№ Документ','Осн. НАП','Осн. Счет.','Разлика НАП-Счет.','Осн. Твои','Разлика НАП-Твои','ДДС НАП','ДДС Счет.','ДДС Твои','В НАП','В Счет.','В Твои','Статус','Разлика ДДС НАП-Счет.','Разлика ДДС НАП-Твои','Двойно в','Валута НАП','Валута Счет.','Валута Твои'];
   const stMap={diff:'Разлика',dup:'Двойно записана',miss:'Липсва някъде',period:'Различен период',match:'Съвпада'};
-  const rows=[head,...tripleRows.map(r=>[r.vin,r.name,r.periodA||'',r.periodB||'',r.periodC||'',r.docnum,r.baseA??'',r.baseC??'',r.dAC??'',r.baseB??'',r.dAB??'',r.vatA??'',r.vatC??'',r.vatB??'',r.inA?'да':'не',r.inC?'да':'не',r.inB?'да':'не',stMap[r.status],r.dVAC??'',r.dVAB??'',r.dups.join(', '),curOf(r.periodA),curOf(r.periodC),curOf(r.periodB)])];
+  const rows=[head,...tripleRows.map(r=>[r.vin,r.name,r.periodA||'',r.periodB||'',r.periodC||'',r.docnum,r.baseA??'',r.baseC??'',r.dAC??'',r.baseB??'',r.dAB??'',r.vatA??'',r.vatC??'',r.vatB??'',r.inA?'да':'не',r.inC?'да':'не',r.inB?'да':'не',r._acc?(accFine(r)?'Съвпада, ':'Провери, ')+(r._acc.how==='vin'?'ЕИК в счет. ':'№ в счет. ')+(r._acc.how==='vin'?r._acc.mate.vin:r._acc.mate.docnum):r._accOf?'Същата като моя № '+r._accOf.docnum:stMap[r.status],r.dVAC??'',r.dVAB??'',r.dups.join(', '),curOf(r.periodA),curOf(r.periodC),curOf(r.periodB)])];
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Тройна проверка');
   XLSX.writeFile(wb,'troyna_proverka_'+curPeriod()+'.xlsx');
@@ -2141,7 +2141,7 @@ function markArch(){try{localStorage.setItem(SAR,JSON.stringify({at:new Date().t
 function updateArchiveInfo(){
   const a=archLast();
   $('archiveInfo').textContent=!entryData.length?'Още няма въведени фактури.':
-    `Въведени са ${pl(entryData.length,'фактура','фактури')}. `+(a?`Последният архив от този компютър е от ${fileWhen(a)}`+(archChanged()?' и след него има промени.':' и в него е всичко.'):'От този компютър още не е правен архив.');
+    `Въведени са ${pl(entryData.length,'фактура','фактури')}. `+(a?`Последният архив от този компютър е от ${fileWhen(a)}`+(archChanged()?' и след него има промени.':' и в него е всичко.'):'Щом запазиш архив, тук ще пише от коя дата е.');
 }
 function autoSave(){
   const ok=lsSave(SK);
@@ -2200,7 +2200,7 @@ function renderHome(){
   const cov=napCovers(),last=[...cov].sort().pop();
   if(!last)add('!','w','Няма качен файл от НАП','Без него не може да се види какво липсва.','Качи файл','switchTab(\'tab-nap\')');
   else if(last<due)add('!','w',`Файлът от НАП стига до ${perShow(last)}`,`Вече може да се свали и за ${perShow(due)}.`,'Качи нов','switchTab(\'tab-nap\')');
-  if(entryData.length&&archChanged())add('!','w',archLast()?'Има промени след последния архив':'Още не е правен архив',archLast()?'Последният е от '+fileWhen(archLast())+'.':'Фактурите се пазят само в този браузър.','Запази архив','archiveXlsx()');
+  if(entryData.length&&archChanged())add('!','w',archLast()?'Има промени след последния архив':'Запази архив',archLast()?'Последният е от '+fileWhen(archLast())+'.':'Фактурите се пазят само в този браузър. След това тук ще пише кога е последният.','Запази архив','archiveXlsx()');
   // по месеци
   const cnt=(rows,g)=>{const m={};rows.forEach(r=>{const p=perKey(g(r));if(p)m[p]=(m[p]||0)+1;});return m;};
   const mine=cnt(entryData,r=>r.period),nap=cnt(napData,r=>r.period),acc=cnt(acctData,r=>r.period),q=cnt(C.filter(cmpTodo),r=>r.period),qt=cnt(T.filter(triTodo),triMonth);
@@ -2422,10 +2422,10 @@ function initInv(){
 // ══════════════════════════ ПРОВЕРКА С НАП ══════════════════════════
 function napCovers(){return new Set(napData.map(r=>perKey(r.period)).filter(Boolean));}
 // Подават ли се такива документи в НАП от доставчика? ВОП, протоколи, митнически декларации и чужди фирми не се подават.
+function vinFar(v){v=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return /^[A-Z]{2}[A-Z0-9]/.test(v)&&!v.startsWith('BG');} // фирма от друга държава, и когато номерът е с интервали
 function needNap(r){
   if(/vop|воп|^0?7\b|^0?9\b/i.test(String(r.doctype||'').trim()))return false;
-  const v=String(r.vin||'').trim().toUpperCase();
-  if(/^[A-Z]{2}[A-Z0-9]/.test(v)&&!v.startsWith('BG'))return false;
+  if(vinFar(r.vin))return false;
   return !/^\d\d[A-Z]{2}[A-Z0-9]{14}$/i.test(String(r.docnum||'').trim());
 }
 function buildCompare(){
@@ -2548,26 +2548,40 @@ function buildTriple(){
     out.push({vin:any.vin||'',name:any.name||'',period:any.period||'',doctype:any.doctype||'',periodA:perA,periodB:perB,periodC:perC,perDiff,docnum:any.docnum||'',
       dateA:a?a.date:'',dateB:b?b.date:'',dateC:c?c.date:'',baseA,baseB,baseC,vatA,vatB,vatC,dAC,dAB,dVAC,dVAB,dBC,dVBC,baseDiff,vatDiff,hasDiff,curMix,dups,inA:!!a,inB:!!b,inC:!!c,noAcc,noNap,status,_b:b||null,_k:k});
   });
-  markProbableTriple(out);
+  markProbableTriple(out);pairAcct(out);
   return out;
 }
+// Счетоводството записва фактурите от чужди фирми под номера на протокола, а понякога ЕИК или номерът са написани по друг начин.
+// Такава фактура стои на два реда: моят (r._acc) и техният (x._accOf). Показва се само моят.
+function pairAcct(L){
+  L.forEach(r=>{delete r._acc;delete r._accOf;});
+  const M=L.filter(r=>r.inB&&!r.inC&&nv(r.baseB)&&!(r._prob&&r._prob.mate.inC)),C=L.filter(r=>r.inC&&!r.inB&&nv(r.baseC)&&!(r._prob&&r._prob.mate.inB));
+  const amt=(r,x)=>sameAmt(r.baseB,r.periodB,x.baseC,x.periodC),sv=(r,x)=>!!vinNorm(r.vin)&&vinNorm(r.vin)===vinNorm(x.vin),dd=r=>docDigits(r.docnum);
+  const near=(r,x)=>{const a=dnum(normDate(r.dateB)),b=dnum(normDate(x.dateC));if(!a||!b)return false;const t=n=>Date.UTC(Math.floor(n/1e4),Math.floor(n/100)%100-1,n%100);return Math.abs(t(a)-t(b))<=45*864e5;};
+  const pass=(how,test)=>M.forEach(r=>{if(r._acc)return;const x=C.find(x=>!x._accOf&&amt(r,x)&&test(r,x));if(x){r._acc={mate:x,how:how||(sv(r,x)?'no':'vin')};x._accOf=r;}});
+  pass('',(r,x)=>!!dd(r)&&dd(r)===dd(x)&&(dd(r).length>3||sameDate(r.dateB,x.dateC))); // кратък номер: иска и еднаква дата
+  pass('no',(r,x)=>sv(r,x)&&sameDate(r.dateB,x.dateC));
+  pass('no',(r,x)=>sv(r,x)&&vinFar(r.vin)&&near(r,x));
+}
+// нормална разлика: номер на протокол при чужда фирма или ЕИК на клон (първите 9 цифри са същите)
+const accFine=r=>!!r._acc&&(r._acc.how==='no'?vinFar(r.vin):vinNorm(r.vin).slice(0,9)===vinNorm(r._acc.mate.vin).slice(0,9));
 const triMonth=r=>r.periodC||r.periodB||r.periodA;
 const triPair=r=>!!r._prob&&(r._prob.side==='a'?r._prob.mate:r).inC; // счетоводството я е записало с друг номер
 const triBad=r=>r.inC&&!!(r.inA?r.dAC||r.dVAC:r.dBC||r.dVBC);        // грешна сума в счетоводството: спрямо НАП, а ако там я няма, спрямо моята
 const triMine=r=>r.inC&&r.hasDiff&&!triBad(r);                       // счетоводството е като НАП, различна е само моята
 const TRI_F={
   todo:['За преглед',r=>['missC','missB','diff','probable','dup'].some(k=>TRI_F[k][1](r)),'Фактури, които счетоводството няма, има с друга сума или е записало два пъти.'],
-  missC:['Няма ги счетоводството',r=>!r.inC&&r.inB&&!r.noAcc&&!(r._prob&&r._prob.mate.inC),'Въведени са при теб, но ги няма в дневника за месеца. Изпрати ги на счетоводството.'],
-  missB:['Има ги само счетоводството',r=>r.inC&&!r.inB&&!r._prob,'Записани са от счетоводството, а при теб ги няма. Въведи ги или питай откъде са.'],
+  missC:['Няма ги счетоводството',r=>!r.inC&&r.inB&&!r.noAcc&&!r._acc&&!(r._prob&&r._prob.mate.inC),'Въведени са при теб, но ги няма в дневника за месеца. Изпрати ги на счетоводството.'],
+  missB:['Има ги само счетоводството',r=>r.inC&&!r.inB&&!r._prob&&!r._accOf,'Записани са от счетоводството, а при теб ги няма. Въведи ги или питай откъде са.'],
   diff:['Различна сума',r=>triBad(r),'Сумата в счетоводството е различна от НАП. Ако фактурата я няма в НАП, сравнява се с твоята.'],
-  probable:['Друг номер',r=>triPair(r)&&r._prob.side==='a','Счетоводството я е записало с друг номер. Фирмата и сумата са същите.'],
+  probable:['Друг номер',r=>(triPair(r)&&r._prob.side==='a')||(!!r._acc&&!accFine(r)),'Счетоводството я е записало с друг номер или ЕИК, а сумата е същата. Провери кое е вярно.'],
   dup:['Записани два пъти',r=>r.dups.includes('Счет.'),'Счетоводството е записало една и съща фактура повече от веднъж.'],
   mine:['При мен са различни',r=>triMine(r),'Счетоводството е като НАП, а твоята сума е друга. Те са и в „Проверка с НАП“.'],
   period:['В друг месец',r=>r.status==='period','Сумите съвпадат, но месецът е различен.'],
   none:['Няма ги при мен и в счетоводството',r=>r.inA&&!r.inB&&!r.inC&&!r._prob,'Има ги само в НАП. Виж ги и в „Проверка с НАП“.'],
-  noacc:['Чакат дневник',r=>r.noAcc&&r.inB,'За тези месеци още няма качен дневник.'],
-  match:['Съвпадат',r=>r.status==='match'||(r.noNap&&r.inB&&r.inC&&!r.hasDiff&&!r.dups.length),''],
-  all:['Всички',()=>true,'']
+  noacc:['Чакат дневник',r=>r.noAcc&&r.inB&&!r._acc,'За тези месеци още няма качен дневник.'],
+  match:['Съвпадат',r=>r.status==='match'||accFine(r)||(r.noNap&&r.inB&&r.inC&&!r.hasDiff&&!r.dups.length),''],
+  all:['Всички',r=>!r._accOf,'']
 };
 const triTodo=r=>TRI_F.todo[1](r);
 const TRI_MAIN=['todo','missC','missB','diff','probable','dup'];
@@ -2585,18 +2599,19 @@ function renderTriple(){
   $('triWhy').textContent=F[2];
   const rows=base.filter(F[1]),d=(x,v,p,n)=>x||v?`<span class="sub val-diff">${x?plus(x,p,n):'ДДС '+plus(v,p,n)}</span>`:'';
   $('tripleBody').innerHTML=rows.length?rows.map(r=>{
-    const tags=[],T=(c,t)=>tags.push(`<span class="tag ${c}">${t}</span>`),pr=r._prob;
-    if(pr&&(triPair(r)||pr.mate.inC||!r.inB))T('w','Друг номер');
-    else{if(r.inA&&!r.inB&&!r.inC)T('w','Само в НАП');else{if(!r.inC)T(r.noAcc?'':'b',r.noAcc?'Чака дневник':'Няма я счетоводството');if(!r.inB)T('b','Няма я при мен');}}
+    const tags=[],T=(c,t)=>tags.push(`<span class="tag ${c}">${t}</span>`),pr=r._prob,ac=r._acc,am=ac&&ac.mate;
+    if(ac){if(!accFine(r))T('w',ac.how==='vin'?'Друг ЕИК':'Друг номер');}
+    else if(pr&&(triPair(r)||pr.mate.inC||!r.inB))T('w','Друг номер');
+    else{if(r.inA&&!r.inB&&!r.inC)T('w','Само в НАП');else{if(!r.inC)T(r.noAcc?'':'b',r.noAcc?'Чака дневник':'Няма я счетоводството');if(!r.inB&&!r._accOf)T('b','Няма я при мен');}}
     if(triBad(r))T('b','Различна сума');else if(r.hasDiff)T('w','При мен е различна');
     if(r.dups.length)T('w','Два пъти: '+r.dups.map(x=>({'НАП':'в НАП','Счет.':'в счетоводството','Твои':'при мен'}[x])).join(', '));
     if(!tags.length)T(r.perDiff?'i':'ok',r.perDiff?'В друг месец':'Съвпада');
     if(!r.inA&&!r.noNap&&!pr)T('w','Няма я в НАП');
     const months=r.perDiff?[['НАП',r.periodA],['счет.',r.periodC],['при мен',r.periodB]].filter(x=>x[1]).map(([n,p])=>`<span class="sub nw">${n} ${perShow(p)}</span>`).join(''):perShow(r.periodB||r.periodA||r.periodC);
-    const note=(pr?`<span class="sub">${pr.side==='a'?(pr.where.includes('Твои')?'при мен е':'счетоводството е записало')+' №':'в НАП е №'} ${esc(pr.mate.docnum)}</span>`:'')+(r.curMix?'<span class="sub">може би лева и евро са объркани</span>':'');
-    const i=r._b?entryData.indexOf(r._b):-1,act=i>=0&&(r.hasDiff||r.status==='miss')&&!r.noAcc?`<button class="btn s" onclick="openInv(${i})">Отвори</button>`:'';
+    const note=(ac?`<span class="sub">${ac.how==='vin'?'в счетоводството ЕИК е '+esc(am.vin):'в счетоводството е № '+esc(am.docnum)}</span>`:pr?`<span class="sub">${pr.side==='a'?(pr.where.includes('Твои')?'при мен е':'счетоводството е записало')+' №':'в НАП е №'} ${esc(pr.mate.docnum)}</span>`:'')+(r.curMix?'<span class="sub">може би лева и евро са объркани</span>':'');
+    const i=r._b?entryData.indexOf(r._b):-1,act=i>=0&&(r.hasDiff||r.status==='miss')&&!r.noAcc&&!accFine(r)?`<button class="btn s" onclick="openInv(${i})">Отвори</button>`:'';
     return`<tr>${firmCell(r)}${docCell(r,r.dateB||r.dateA||r.dateC)}<td>${months}</td>
-      ${amtCell(r.baseA,r.vatA,r.periodA)}${amtCell(r.baseC,r.vatC,r.periodC,r.inA?d(r.dAC,r.dVAC,r.periodA,r.periodC):d(r.dBC,r.dVBC,r.periodC,r.periodB))}${amtCell(r.baseB,r.vatB,r.periodB,r.inA?d(r.dAB,r.dVAB,r.periodA,r.periodB):'')}
+      ${amtCell(r.baseA,r.vatA,r.periodA)}${am?amtCell(am.baseC,am.vatC,am.periodC):amtCell(r.baseC,r.vatC,r.periodC,r.inA?d(r.dAC,r.dVAC,r.periodA,r.periodC):d(r.dBC,r.dVBC,r.periodC,r.periodB))}${amtCell(r.baseB,r.vatB,r.periodB,r.inA?d(r.dAB,r.dVAB,r.periodA,r.periodB):'')}
       <td class="st"><div>${tags.join('')}${act}${note}</div></td></tr>`;
   }).join(''):`<tr><td colspan="7"><div class="empty">${tripleFilter==='todo'&&!q?'Счетоводството съвпада с твоите фактури.':'Няма такива фактури.'}</div></td></tr>`;
 }
