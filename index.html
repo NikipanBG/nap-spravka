@@ -268,6 +268,9 @@ dialog::backdrop{background:rgba(26,24,20,.5)}
   #cmpTable td:nth-child(4)::before,#cmpTable td:nth-child(5)::before,#cmpTable td:nth-child(6):not(:empty)::before,#tripleTable td:nth-child(4)::before,#tripleTable td:nth-child(5)::before,#tripleTable td:nth-child(6)::before,#ocrBody td:not(:last-child)::before{display:block;color:var(--ink2);font-size:12.5px;font-weight:400}
   #cmpTable td:nth-child(4)::before,#tripleTable td:nth-child(4)::before{content:'В НАП'}#cmpTable td:nth-child(5)::before,#tripleTable td:nth-child(6)::before{content:'При мен'}#tripleTable td:nth-child(5)::before{content:'Счетоводство'}#cmpTable td:nth-child(6):not(:empty)::before{content:'Разлика'}
   #cmpTable td:nth-child(n+8){display:none}
+  #missTable,#missTable tbody{display:block}#missTable thead{display:none}#missTable tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:12px;border-bottom:1px solid var(--border)}#missTable td{display:block;padding:0;border:0;min-width:0;text-align:left;white-space:normal}
+  #missTable td:nth-child(1){grid-column:1/3;font-weight:600}#missTable td:nth-child(4){grid-column:3;grid-row:1;text-align:right}#missTable td:nth-child(2){grid-column:1/3}#missTable td:nth-child(3){text-align:right}#missTable td .sub{font-weight:400}#missTable td[colspan]{grid-column:1/-1}
+  #missTable td:nth-child(5)::before{content:'В НАП'}#missTable td:nth-child(6)::before{content:'Счетоводство'}#missTable td:nth-child(7)::before{content:'При мен'}#missTable td:nth-child(n+5)::before{display:block;color:var(--ink2);font-size:12.5px}#missTable td:nth-child(7) .btn{margin-top:6px}
   #ocrBody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;padding:12px;border-bottom:1px solid var(--border)}#ocrBody td{display:block;padding:0;border:0;text-align:left}#ocrBody td:nth-child(1),#ocrBody td:nth-child(9){grid-column:1/-1}
   #ocrBody input.me-input,#ocrBody select{width:100%!important;border-color:var(--border);text-align:left;font-size:15px;padding:8px 10px}
   #ocrBody td:nth-child(1)::before{content:'Фирма'}#ocrBody td:nth-child(2)::before{content:'ЕИК / ДДС №'}#ocrBody td:nth-child(3)::before{content:'Номер'}#ocrBody td:nth-child(4)::before{content:'Дата'}#ocrBody td:nth-child(5)::before{content:'Вид'}#ocrBody td:nth-child(6)::before{content:'Основа'}#ocrBody td:nth-child(7)::before{content:'ДДС'}#ocrBody td:nth-child(8)::before{content:'Общо'}
@@ -444,6 +447,7 @@ dialog::backdrop{background:rgba(26,24,20,.5)}
 <section class="panel" id="tab-triple">
   <div class="head"><h1>Проверка на счетоводството</h1><div class="r">
     <span class="up"><button class="btn btn-primary" tabindex="-1">+ Качи дневник</button><input type="file" accept=".xls,.xlsx" multiple onchange="loadAcctFiles(this)" aria-label="Качи дневник на покупките"></span>
+    <button class="btn" onclick="goRep('miss')">Липсващи документи</button>
     <button class="btn" onclick="exportTripleXlsx()">Свали в Excel</button>
   </div><p>Дневникът на покупките от счетоводството срещу твоите фактури и файла от НАП. Качва се по един дневник за всеки месец.</p></div>
   <div id="msgTriple" aria-live="polite"></div>
@@ -465,10 +469,11 @@ dialog::backdrop{background:rgba(26,24,20,.5)}
 
 <!-- ══ СПРАВКИ ══ -->
 <section class="panel" id="tab-reports">
-  <div class="head"><h1>Справки</h1><div class="r"><button class="btn" onclick="exportReportsXlsx()">Свали в Excel</button></div></div>
+  <div class="head"><h1>Справки</h1><div class="r"><button class="btn" id="repXls" onclick="exportRep()">Свали в Excel</button></div></div>
   <div id="msgReports" aria-live="polite"></div>
   <div class="tools"><div class="chips" id="repChips">
     <button class="chip on" data-r="sum" onclick="setRep('sum')">Покупки по месеци</button>
+    <button class="chip" data-r="miss" onclick="setRep('miss')">Липсващи документи<b id="repMissN"></b></button>
     <button class="chip" data-r="sales" onclick="setRep('sales')">Продажби и каса</button>
     <button class="chip" data-r="chl" onclick="setRep('chl')">Срокове за данъчен кредит<b id="repChlN"></b></button>
   </div></div>
@@ -480,6 +485,21 @@ dialog::backdrop{background:rgba(26,24,20,.5)}
       <tr class="h2r"><th class="num">Брой</th><th class="num">Основа</th><th class="num">ДДС</th><th class="num">Банка и друго</th><th class="num">В брой</th><th class="num">Брой</th><th class="num">Основа</th><th class="num">ДДС</th><th class="num">Брой</th><th class="num">Основа</th><th class="num">ДДС</th></tr></thead>
       <tbody id="repSummaryBody"></tbody>
     </table></div>
+  </div>
+
+  <div data-rep="miss" style="display:none">
+    <p class="why">Документите, които липсват поне на едно от трите места: в НАП, в счетоводството или при теб. <span id="missCov"></span></p>
+    <div class="tools">
+      <input type="search" id="missSearch" placeholder="Фирма, ЕИК или номер" aria-label="Търси" oninput="renderMissing()">
+      <select id="missMonth" aria-label="Месец" onchange="renderMissing()"><option value="">Всички месеци</option></select>
+      <select id="missType" aria-label="Вид документ" onchange="renderMissing()"><option value="">Всички видове</option></select>
+      <div class="chips" id="missChips"></div>
+    </div>
+    <div class="table-wrap tall"><table class="data-table" id="missTable">
+      <thead><tr><th>Фирма</th><th>Документ</th><th>Месец</th><th class="num">Сума</th><th class="src-nap">В НАП</th><th class="src-acc">Счетоводство</th><th class="src-mine">При мен</th></tr></thead>
+      <tbody id="missBody"></tbody>
+    </table></div>
+    <div class="totals" id="missTot"></div>
   </div>
 
   <div data-rep="sales" style="display:none">
@@ -1319,7 +1339,7 @@ function renderReports(){
   renderSummary();
   renderSalesSection(p);
   renderCashSection(p);
-  renderChl72();setRep(repTab);
+  renderChl72();loadMissing();setRep(repTab);
 }
 function renderSummary(){
   const nap=sumByPeriod(napData,false),mine=sumByPeriod(entryData,true),acc=sumByPeriod(acctData,false);
@@ -2636,7 +2656,67 @@ async function loadAcctFiles(inp){
 
 // ══════════════════════════ СПРАВКИ: КОЯ Е ОТВОРЕНА ══════════════════════════
 let repTab='sum';
-function setRep(k){repTab=k;document.querySelectorAll('[data-rep]').forEach(d=>d.style.display=d.dataset.rep===k?'':'none');document.querySelectorAll('#repChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.r===k));}
+function setRep(k){repTab=k;document.querySelectorAll('[data-rep]').forEach(d=>d.style.display=d.dataset.rep===k?'':'none');document.querySelectorAll('#repChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.r===k));$('repXls').textContent=k==='miss'?'Свали показаните в Excel':'Свали в Excel';}
+function exportRep(){repTab==='miss'?exportMissing():exportReportsXlsx();}
+
+// ══════════════════════════ СПРАВКА: ЛИПСВАЩИ ДОКУМЕНТИ ══════════════════════════
+// Един документ е един ред, дори когато на трите места е записан с различен номер.
+// ima = има го; no = няма го; ne = такива не се подават в НАП; wait = за месеца няма качен файл или дневник
+let missRows=[],missF='all';
+const MISS_F={all:['Всички',()=>true],c:['Няма ги счетоводството',r=>r.C==='no'],b:['Няма ги при мен',r=>r.B==='no'],a:['Няма ги в НАП',r=>r.A==='no']};
+const missType=r=>{const t=String(r.doctype||'').trim();return shortType(DOCTYPES.includes(t)?t:DOCTYPES.find(x=>x.slice(0,2)===t.slice(0,2))||t)||'Без вид';};
+function buildMissing(){
+  const L=buildTriple(),up=new Map(),root=r=>{while(up.has(r))r=up.get(r);return r;},join=(r,x)=>{const a=root(r),b=root(x);if(a!==b)up.set(b,a);};
+  L.forEach(r=>{if(r._prob)join(r,r._prob.mate);if(r._acc)join(r,r._acc.mate);});
+  const G=new Map();L.forEach(r=>{const k=root(r);if(!G.has(k))G.set(k,[]);G.get(k).push(r);});
+  const cov=napCovers(),dn=new Set(acctFiles.map(f=>perKey(f.period)).concat(acctData.map(r=>perKey(r.period))).filter(Boolean)),out=[];
+  G.forEach(g=>{
+    const a=g.find(r=>r.inA),b=g.find(r=>r.inB),c=g.find(r=>r.inC),m=b||a||c,s=b?'B':a?'A':'C';
+    const pers=[...new Set(g.flatMap(r=>[r.periodA,r.periodB,r.periodC]).map(perKey).filter(Boolean))],per=m['period'+s];
+    const x={vin:m.vin,name:m.name,docnum:m.docnum,doctype:m.doctype,date:normDate(m['date'+s]),period:per,pers,base:m['base'+s]||0,vat:m['vat'+s]||0,a,b,c,_b:b?b._b:null,
+      A:a?'ima':!needNap(m)?'ne':pers.some(p=>cov.has(p))?'no':'wait',C:c?'ima':dn.has(perKey(b?b.periodB:a.periodA))?'no':'wait',B:b?'ima':'no'};
+    if(x.A!=='no'&&x.B!=='no'&&x.C!=='no')return;
+    const other=r=>!r||r===m?'':docDigits(r.docnum)!==docDigits(m.docnum)||!docDigits(m.docnum)?'№ '+r.docnum:vinNorm(r.vin)!==vinNorm(m.vin)?'ЕИК '+r.vin:'';
+    x.nA=other(a);x.nC=other(c);out.push(x);
+  });
+  return out.sort((x,y)=>(perNum(y.period)||0)-(perNum(x.period)||0)||String(x.name).localeCompare(String(y.name),'bg')||dnum(x.date)-dnum(y.date));
+}
+function loadMissing(){
+  missRows=entryData.length||napData.length||acctData.length?buildMissing():[];$('repMissN').textContent=missRows.length||'';
+  monthSel('missMonth',missRows.flatMap(r=>r.pers));
+  const s=$('missType'),v=s.value,T=[...new Set(missRows.map(missType))].sort((a,b)=>a.localeCompare(b,'bg'));s.innerHTML='<option value="">Всички видове</option>'+T.map(t=>`<option>${esc(t)}</option>`).join('');s.value=T.includes(v)?v:'';
+  const n=napData.length?'Файлът от НАП е за '+esc(perList(napData.map(r=>r.period)))+'.':'Няма качен файл от НАП. <button class="lnk" onclick="switchTab(\'tab-nap\')">Качи файл</button>';
+  const a=acctData.length?'Дневниците са за '+esc(perList(acctFiles.map(f=>f.period).concat(acctData.map(r=>r.period)).filter(Boolean)))+'.':'Няма качен дневник от счетоводството. <button class="lnk" onclick="switchTab(\'tab-triple\')">Качи дневник</button>';
+  $('missCov').innerHTML=n+' '+a;renderMissing();
+}
+function missBase(){const q=$('missSearch').value.toLowerCase().trim(),p=$('missMonth').value,t=$('missType').value;return missRows.filter(r=>(!p||r.pers.includes(p))&&(!t||missType(r)===t)&&(!q||[r.vin,r.name,r.docnum,r.nA,r.nC].join(' ').toLowerCase().includes(q)));}
+function setMissF(k){missF=k;renderMissing();}
+function renderMissing(){
+  const base=missBase(),rows=base.filter(MISS_F[missF][1]);['missMonth','missType'].forEach(k=>$(k).classList.toggle('on',!!$(k).value));
+  $('missChips').innerHTML=Object.entries(MISS_F).map(([k,[t,f]])=>`<button class="chip${k===missF?' on':''}" onclick="setMissF('${k}')">${t}<b>${base.filter(f).length}</b></button>`).join('');
+  const T={ima:'<span class="tag ok">има</span>',no:'<span class="tag b">няма</span>',ne:'<span class="dim">не се подава</span>',wait:'<span class="dim">няма файл</span>',waitC:'<span class="dim">няма дневник</span>'},cell=(s,n,x)=>`<td>${T[s]}${n?`<span class="sub">${esc(n)}</span>`:''}${x||''}</td>`;
+  $('missBody').innerHTML=rows.length?rows.map(r=>{
+    const i=missRows.indexOf(r);
+    return`<tr>${firmCell(vinNorm(r.vin)?r:{...r,vin:'без ЕИК'})}${docCell(r,r.date)}<td>${perShow(r.period)}</td>${amtCell(r.base,r.vat,r.period)}${cell(r.A,r.nA)}${cell(r.C==='wait'?'waitC':r.C,r.nC)}${cell(r.B,'',` <button class="btn s" onclick="openMiss(${i})">${r.B==='ima'?'Отвори':'Въведи я'}</button>`)}</tr>`;
+  }).join(''):`<tr><td colspan="7"><div class="empty">${missRows.length?'Няма такива документи.':entryData.length||napData.length?'Няма липсващи документи.':'Още няма фактури за сравняване.'}</div></td></tr>`;
+  $('missTot').innerHTML=rows.length?`<span>Показани: <b>${pl(rows.length,'документ','документа')}</b></span><span>Основа <b>${sumText(sumCur(rows,r=>r.base),fmt)}</b></span><span>ДДС <b>${sumText(sumCur(rows,r=>r.vat),fmt)}</b></span>`:'';
+}
+function openMiss(i){
+  const r=missRows[i];if(!r)return;
+  if(r._b){const k=entryData.indexOf(r._b);if(k>=0)openInv(k);else renderReports();return;}
+  if(r.a)return openInv(null,fromNap({...r.a,date:r.a.dateA}),'Въведи фактура от НАП');
+  const c=r.c,far=vinFar(c.vin); // при чужда фирма номерът и ДДС в дневника са от протокола, затова се пишат от фактурата
+  openInv(null,fromNap({...c,date:c.dateC,periodA:c.periodC,baseA:c.baseC,vatA:far?'':c.vatC,docnum:far?'':c.docnum}),'Въведи фактура от счетоводството');
+  if(far)$('invMsg').innerHTML=`<div class="msg info" style="margin:0">В счетоводството е под № ${esc(c.docnum)}. Напиши номера от самата фактура.</div>`;
+}
+function exportMissing(){
+  const rows=missBase().filter(MISS_F[missF][1]);if(!rows.length){showMsg('msgReports','Няма показани документи за сваляне.','err');return;}
+  clearMsg('msgReports');const T={ima:'има',no:'НЯМА',ne:'не се подава',wait:'няма файл за месеца',waitC:'няма дневник за месеца'},p=$('missMonth').value;
+  const data=[['Месец','Фирма','ЕИК / ДДС №','Вид','Номер','Дата','Основа','ДДС','Валута','В НАП','В счетоводството','При нас','Бележка'],
+    ...rows.map(r=>[perShow(r.period),r.name,r.vin||'без ЕИК',missType(r),String(r.docnum),r.date,Math.round(r.base*100)/100,Math.round(r.vat*100)/100,curOf(r.period),T[r.A],T[r.C==='wait'?'waitC':r.C],T[r.B],[r.nA&&'в НАП: '+r.nA,r.nC&&'в счетоводството: '+r.nC].filter(Boolean).join('; ')])];
+  const ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=[9,34,17,18,16,11,11,10,8,13,18,10,34].map(w=>({wch:w}));ws['!autofilter']={ref:'A1:M'+data.length};
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Липсващи документи');XLSX.writeFile(wb,'lipsvashti_dokumenti_'+(p?p+'_':'')+curDateStr()+'.xlsx');
+}
 
 function showHtml(id,h){$(id).innerHTML=h;}
 let phoneWas=isPhone();
