@@ -2,7 +2,7 @@
 <html lang="bg">
 <head>
 <meta charset="UTF-8">
-<meta name="ver" content="a2977f9bfe">
+<meta name="ver" content="303faaaebe">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>НАП Справка</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4f91'/%3E%3Cpath d='M9 8h14M9 14h14M9 20h8' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -886,19 +886,22 @@ let _archRows=null;
 const ARCH_CMP=[['name','фирма'],['period','период'],['doctype','тип'],['date','дата'],['base','основа'],['vat','ДДС'],['payment','плащане'],['paydate','дата на плащане'],['comment','коментар']];
 const cntDoc=n=>n+(n===1?' документ':' документа');
 const archTxt=v=>String(v??'').replace(/\s+/g,' ').trim();
+// „13,06,2026“ в стар архив и „13.06.2026“ тук са една и съща дата
+const archDate=v=>{const t=tidyDate(v);return goodDate(t)?t:archTxt(v);};
 const archWho=r=>vinNorm(r.vin)||archTxt(r.name).toUpperCase();
 const archNum=r=>archTxt(r.docnum).replace(/\s/g,'').replace(/^0+/,'').toUpperCase();
 // Фирма + № (и дали е кредитно известие). Документ без номер се познава по дата и суми.
 function archKey(r){
   const n=archNum(r);
-  return archWho(r)+'|'+(n?n+(/^0?3\b|кредит/i.test(archTxt(r.doctype))?'|КИ':''):['?',archTxt(r.date),normAmt(r.base),normAmt(r.vat)].join('|'));
+  return archWho(r)+'|'+(n?n+(/^0?3\b|кредит/i.test(archTxt(r.doctype))?'|КИ':''):['?',archDate(r.date),normAmt(r.base),normAmt(r.vat)].join('|'));
 }
 function archDiff(a,b){
-  const v=(r,k)=>k==='base'||k==='vat'?normAmt(r[k]):k==='name'?archTxt(r[k]).toUpperCase():archTxt(r[k]);
+  const v=(r,k)=>k==='base'||k==='vat'?normAmt(r[k]):k==='name'?archTxt(r[k]).toUpperCase():k==='date'||k==='paydate'?archDate(r[k]):archTxt(r[k]);
   return ARCH_CMP.filter(([k])=>v(a,k)!==v(b,k));
 }
 function archPlan(rows){
   const at=new Map(),add=[],diff=[],maybe=[],fill=[],done=new Set(),seen=new Set();let same=0,twice=0;
+  rows=rows.map(r=>({...r,date:archDate(r.date),paydate:archDate(r.paydate)}));
   entryData.forEach(r=>{const k=archKey(r);if(!at.has(k))at.set(k,[]);at.get(k).push(r);});
   const inArch=new Set(rows.map(archKey));
   rows.forEach(x=>{
@@ -915,10 +918,10 @@ function archPlan(rows){
     seen.add(raw);add.push(x);
   });
   const only=entryData.filter(r=>!inArch.has(archKey(r)));
-  // същата дата и основа, но с друг номер или друга фирма: може да е един документ, поправен само на едното място
+  // същата основа и същия номер, или същата фирма и дата: може да е един документ, поправен само на едното място
   add.forEach(x=>{
     const b=parseNum(x.base);if(!b)return;
-    const is=y=>parseNum(y.base)===b&&archTxt(y.date)===archTxt(x.date)&&(archWho(y)===archWho(x)||(archNum(x)&&archNum(y)===archNum(x)));
+    const is=y=>parseNum(y.base)===b&&((archDate(y.date)===x.date&&archWho(y)===archWho(x))||(!!archNum(x)&&archNum(y)===archNum(x)));
     const y=only.find(is)||entryData.find(is);
     if(y)maybe.push([x,y]);
   });
@@ -933,7 +936,7 @@ function archShow(){
   document.getElementById('archMsg').innerHTML=
     `<p>В архива има ${cntDoc(_archRows.length)}, а тук са въведени ${entryData.length}.</p>`
     +line('Липсват тук и ще се добавят',p.add.length-p.maybe.length)+det('Виж липсващите',p.add.filter(x=>!p.maybe.some(m=>m[0]===x)).map(one))
-    +(p.maybe.length?`<div class="msg warn" style="margin:10px 0">${p.maybe.length===1?'Един документ прилича':p.maybe.length+' документа приличат'} на вече ${p.maybe.length===1?'въведен':'въведени'} тук: същата дата и сума, но друг номер или ЕИК.<div class="arch-list">${p.maybe.map(([x,y])=>{const w=archWho(x)!==archWho(y),e=r=>w?' · ЕИК '+(esc(archTxt(r.vin))||'няма'):'';return 'в архива '+one(x)+e(x)+'<br>&nbsp;&nbsp;тук '+one(y)+e(y);}).join('<br>')}</div><label class="ck" style="margin-top:8px"><input type="checkbox" id="archTwin" onchange="archBtn()"> Добави и ${p.maybe.length===1?'него':'тях'}</label></div>`:'')
+    +(p.maybe.length?`<div class="msg warn" style="margin:10px 0">${p.maybe.length===1?'Един документ прилича':p.maybe.length+' документа приличат'} на вече ${p.maybe.length===1?'въведен':'въведени'} тук: същата сума, но друг номер, ЕИК или дата.<div class="arch-list">${p.maybe.map(([x,y])=>{const w=archWho(x)!==archWho(y),e=r=>w?' · ЕИК '+(esc(archTxt(r.vin))||'няма'):'';return 'в архива '+one(x)+e(x)+'<br>&nbsp;&nbsp;тук '+one(y)+e(y);}).join('<br>')}</div><label class="ck" style="margin-top:8px"><input type="checkbox" id="archTwin" onchange="archBtn()"> Добави и ${p.maybe.length===1?'него':'тях'}</label></div>`:'')
     +(p.fill.length?`<div class="arch-l"><label class="ck"><input type="checkbox" id="archFill" checked onchange="archBtn()"> Попълни това, което тук е празно: ${archFillTxt(p.fill)}</label><b>${p.fill.length}</b></div>`:'')
     +line('Вече ги има тук',p.same+p.diff.length)
     +det(`При ${cntDoc(p.keep.length)} нещо е попълнено различно. Остава написаното тук`,p.keep.map(d=>one(d.y)+'<br>&nbsp;&nbsp;'+d.f.map(([k,n])=>`${n}: тук <b>${val(d.y[k])}</b>, в архива <b>${val(d.x[k])}</b>`).join('; ')))
