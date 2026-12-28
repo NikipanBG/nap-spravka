@@ -2,7 +2,7 @@
 <html lang="bg">
 <head>
 <meta charset="UTF-8">
-<meta name="ver" content="303faaaebe">
+<meta name="ver" content="bd9edee877">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>НАП Справка</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4f91'/%3E%3Cpath d='M9 8h14M9 14h14M9 20h8' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -280,6 +280,19 @@ dialog::backdrop{background:rgba(26,24,20,.5)}
   .foot .btn{flex:1}.foot .l{margin-right:0}
 }
 @media print{.side,.tools,.head .r,.why,#undoToast,#verBar{display:none!important}.app{display:block}.tall{max-height:none;overflow:visible}body{background:#fff;font-size:11px}main{padding:0}}
+/* ── ОБЩА БАЗА ── */
+#obBox{margin-top:auto;padding:12px 10px 0;font-size:12px;color:#a59e91}#obBox:empty{display:none}
+.ob-s{display:grid;grid-template-columns:8px 1fr;gap:0 8px;align-items:center}.ob-s i{width:8px;height:8px;border-radius:50%;background:#5fbf74}.ob-s b{color:#f0ede6;font-weight:600}.ob-s span{grid-column:2}
+.ob-s.off i,.ob-s.go i{background:#f2b84b}.ob-s.bad i{background:#ff8a80}.ob-s.bad b{color:#ffb4ad}
+.ob-n{margin-top:8px;padding-top:8px;border-top:1px solid #35312a;overflow-wrap:anywhere}
+.ob-u{display:flex;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #35312a}.ob-u .lnk{color:#9dc1ee;font-size:12px}
+.ob-hold{display:none;position:sticky;top:0;z-index:88;background:var(--amber-light);border-bottom:1px solid #ecdcb4;padding:9px 20px;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;font-weight:500}
+#obLog{display:none;position:fixed;inset:0;z-index:200;background:var(--bg);place-items:center;padding:20px}#obLog.open{display:grid}
+#obLog .card{width:min(420px,100%);padding:26px 28px;display:grid;gap:14px;justify-items:start;margin:0}#obLog h2{font-size:23px;margin:0}#obLogMsg{color:var(--accent);font-weight:500}#obLogMsg:empty{display:none}
+.ob-l{color:var(--ink2);font-size:13px}.ob-h{border:1px solid var(--border2);border-radius:6px;max-height:150px;overflow:auto;font-size:13px}.ob-h>div{display:grid;grid-template-columns:120px 90px 1fr;gap:8px;padding:6px 10px;border-bottom:1px solid var(--border2)}.ob-h>div:last-child{border:0}.ob-h>div>span:first-child{color:var(--ink2)}
+.ob-new td,.ob-new .me-input,.ob-new .me-select{animation:obnew 3.5s ease-out}@keyframes obnew{0%,40%{background-color:#fff1c9}}
+@media (prefers-reduced-motion:reduce){.ob-new td,.ob-new .me-input,.ob-new .me-select{animation:none;background-color:#fff7e0}}
+@media(max-width:900px){#obBox{margin:0;padding:8px 10px}}
 </style>
 </head>
 <body>
@@ -616,7 +629,95 @@ dialog::backdrop{background:rgba(26,24,20,.5)}
   <div class="modal-row"><button class="btn" data-x onclick="guardCancel()">Отказ</button><button class="btn d" onclick="guardProceed(false)">Продължи без архив</button><button class="btn btn-primary" id="guardArch" onclick="guardProceed(true)">Запази архив и продължи</button></div>
 </div></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
+<script>
+// Връзка с истинския сървър на Google (Firebase): вход с Google и база Firestore. Дава това, което obshta.js очаква от window.OBSHTA.
+// bazi/firma е истинската база, bazi/proba е за проби с измислени данни. Във всяка:
+// zapisi/{id}: текущото състояние на всеки запис (изтритото остава с del:true). dnevnik: кой какво е сменил, само се допълва.
+// cfg={fb: настройките от конзолата на Firebase, baza:'firma'|'proba', ime: за два профила в една страница (само при проба)}.
+// Достъпът не зависи от cfg, а от правилата в сървъра (pravila.rules).
+window.obFirebase=(cfg,sdk)=>{
+  const U='https://www.gstatic.com/firebasejs/13.5.1/firebase-',OVER=5*60e3; // OVER: припокриване, за да не се изпусне запис, влязъл в същия миг
+  const err=(code,x)=>Object.assign(new Error(x&&x.msg||code),{code},x);
+  const bad=e=>{
+    if(!e||e.ob)return e;const c=String(e.code||'');
+    if(/permission-denied|unauthenticated/.test(c))return err('denied',{ob:1});
+    if(/unavailable|deadline-exceeded|network-request-failed|aborted|cancelled|offline/.test(c))return err('offline',{ob:1});
+    if(/resource-exhausted/.test(c))return err('limit',{ob:1,msg:'Безплатният лимит на Google за днес е стигнат. Промените чакат тук.'});
+    console.warn('Firebase:',c,e.message);return err('other',{ob:1,msg:'Сървърът не прие промените.'});
+  };
+  let rdy=null,again=null;
+  const start=()=>rdy||(rdy=(async()=>{
+    const F=sdk?await sdk:Object.assign({},...await Promise.all(['app','auth','firestore'].map(x=>import(U+x+'.js'))));
+    const app=F.initializeApp(cfg.fb,cfg.ime),auth=F.getAuth(app),db=F.getFirestore(app);auth.languageCode='bg';await auth.authStateReady();
+    return {F,auth,db,rec:F.collection(db,'bazi',cfg.baza,'zapisi'),log:F.collection(db,'bazi',cfg.baza,'dnevnik')};
+  })().catch(()=>{rdy=null;throw err('offline',{ob:1});}));
+  const zip=async(b,S)=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new S('gzip'))).arrayBuffer());
+  const pack=async s=>{const z=await zip(s,CompressionStream);if(z.length>1e6)throw err('big',{ob:1,msg:'Файлът е твърде голям за общата база.'});return z;};
+  const read=async x=>{const r=x.data(),t=r.t.toMillis();return {id:x.id,c:r.c,d:r.d||{},o:r.o||0,v:r.v,t,at:t,by:r.by,name:r.name,del:!!r.del,ttl:r.ttl||'',...(r.j&&!r.del?{j:new TextDecoder().decode(await zip(r.j.toUint8Array(),DecompressionStream))}:{})};};
+  const get=async f=>{const s=await start();try{return (await s.F.getDocsFromServer(f(s))).docs;}catch(e){throw bad(e);}};
+  const lim=p=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(err('offline',{ob:1})),45e3))]);
+  const me=s=>{const u=s.auth.currentUser;return u&&{email:u.email,name:u.displayName||u.email};};
+  start().catch(()=>{}); // зарежда се отрано: иначе прозорецът на Google излиза късно и браузърът го спира
+  return {
+    async signIn(who){
+      const s=await start(),{F,auth}=s,p=new F.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account',...(who?{login_hint:who}:{})});
+      try{await F.signInWithPopup(auth,p);}
+      catch(e){
+        const c=String(e.code||'');if(/popup-closed|cancelled-popup|user-cancelled/.test(c))return null;
+        if(/popup-blocked/.test(c))throw new Error('браузърът спря прозореца на Google. Разреши изскачащите прозорци за тази страница и опитай пак.');
+        if(/unauthorized-domain/.test(c))throw new Error('този адрес не е разрешен в настройките на Firebase.');
+        throw /network/.test(c)?err('offline',{ob:1}):e;
+      }
+      const u=me(s);
+      try{await F.getDocsFromServer(F.query(s.rec,F.limit(1)));}catch(e){const b=bad(e);await F.signOut(auth).catch(()=>{});throw b.code==='denied'?err('denied',{ob:1,email:u.email}):b;}
+      return u;
+    },
+    signOut(){start().then(s=>s.F.signOut(s.auth)).catch(()=>{});},
+    async load(){return Promise.all((await get(s=>s.F.query(s.rec,s.F.where('del','==',false)))).map(read));},
+    listen(since,got,state){
+      let stop=null,dead=false,fresh=false,on=null,q=Promise.resolve(),tm=0;
+      const st=(v,why)=>{if(dead)return;if(v===on&&!why)return;on=v;state(v,why);};
+      const later=ms=>{clearTimeout(tm);if(!dead)tm=setTimeout(go,ms);};
+      async function go(){
+        let s;try{s=await start();}catch(e){st(false);return later(8000);}
+        if(dead)return;if(!s.auth.currentUser)return st(false,'login');
+        const {F}=s;fresh=false;
+        stop=F.onSnapshot(F.query(s.rec,F.where('t','>',F.Timestamp.fromMillis(Math.max(0,since-OVER)))),{includeMetadataChanges:true},x=>{
+          const L=x.docChanges().map(c=>c.type!=='removed'&&!(c.doc.metadata&&c.doc.metadata.hasPendingWrites)?c.doc:null).filter(Boolean),ok=!x.metadata.fromCache;
+          // само потвърденото от сървъра (без hasPendingWrites); нечетим запис не спира другите
+          // едно по едно, в реда на пристигане; „има интернет“ се казва след полученото, за да не се праща нещо, което вече е там
+          q=q.then(async()=>{const l=(await Promise.all(L.map(d=>read(d).catch(e=>{console.warn('Нечетим запис',d.id,e.message);return null;})))).filter(Boolean);if(dead)return;if(l.length){since=Math.max(since,...l.map(r=>r.t));got(l);}fresh=ok;st(ok);}).catch(()=>{});
+        },e=>{stop=null;const b=bad(e);if(b.code==='denied')return st(false,s.auth.currentUser?'denied':'login');st(false);later(5000);});
+      }
+      const net=()=>setTimeout(()=>{if(!dead&&fresh)st(true);},2000),off=()=>st(false);
+      again=()=>{on=false;setTimeout(()=>{if(!dead&&fresh&&navigator.onLine)st(true);},3000);}; // изпращането не е минало, а връзката е жива: опитай пак
+      addEventListener('online',net);addEventListener('offline',off);go();
+      return ()=>{dead=true;clearTimeout(tm);if(stop)stop();removeEventListener('online',net);removeEventListener('offline',off);};
+    },
+    async commit(ops){
+      try{
+        const s=await start(),{F}=s,u=me(s);if(!u)throw err('denied',{ob:1});const by=u.email,name=u.name;
+        const J=await Promise.all(ops.map(o=>o.j?pack(o.j):null));
+        // транзакция: влиза цялата или никак, а без интернет отказва веднага, вместо да се трупа тихо
+        await lim(F.runTransaction(s.db,async tx=>{ops.forEach((o,i)=>{
+          const del=o.t==='del',t=F.serverTimestamp();
+          tx.set(F.doc(s.rec,o.id),{c:o.c,del,by,name,t,v:F.increment(1),...(del?{}:{d:o.d}),...(o.o?{o:o.o}:{}),...(o.ttl?{ttl:o.ttl}:{}),...(J[i]?{j:F.Bytes.fromUint8Array(J[i])}:{})},{merge:true});
+          tx.set(F.doc(s.log),{rid:o.id,c:o.c,t:o.t,d:o.d,was:o.was||{},ttl:o.ttl||'',by,name,at:t});
+        });}));
+        return {at:Date.now(),v:{}};
+      }catch(e){const b=bad(e);if(b.code==='offline'&&again)again();throw b;}
+    },
+    async feed(f){
+      if(f==='del')return (await get(s=>s.F.query(s.rec,s.F.where('del','==',true),s.F.where('c','==','f')))).map(x=>{const r=x.data();return {rid:x.id,c:r.c,t:'del',d:{},was:r.d,ttl:r.ttl,by:r.by,name:r.name,at:r.t.toMillis()};}).sort((a,b)=>b.at-a.at);
+      return (await get(s=>s.F.query(s.log,s.F.orderBy('at','desc'),s.F.limit(60)))).map(hist);
+    },
+    async history(id){return (await get(s=>s.F.query(s.log,s.F.where('rid','==',id)))).map(hist).sort((a,b)=>b.at-a.at);}
+  };
+  function hist(x){const r=x.data();return {...r,at:r.at.toMillis()};}
+};
+window.OBSHTA=obFirebase({fb:{"apiKey":"AIzaSyATxVKF55FbYXzTwMDEl9HxOUbsTYkPoXY","authDomain":"spravki-a1678.firebaseapp.com","projectId":"spravki-a1678","storageBucket":"spravki-a1678.firebasestorage.app","messagingSenderId":"663654829459","appId":"1:663654829459:web:7a802f3a2e14d90366ac66"},baza:'firma'});
+</script>
 <script>
 // ══════════════════════════ STATE ══════════════════════════
 let napData=[], entryData=[], compareRows=[];
@@ -2798,6 +2899,316 @@ function exportMissing(){
 function showHtml(id,h){$(id).innerHTML=h;}
 let phoneWas=isPhone();
 addEventListener('resize',()=>{if(isPhone()!==phoneWas){phoneWas=isPhone();if(curTab==='tab-entry')renderEntry();}});
+
+// ══════════════════════════ ОБЩА БАЗА ══════════════════════════
+// Работи само ако преди програмата е зададено window.OBSHTA (връзката към сървъра). Без него нищо не се променя.
+// Всеки ред има номер (cid). Помни се какво има в сървъра (ob.base); разликата с редовете тук са промените за изпращане.
+// Двама променят различни полета на една фактура → остават и двете. Едно и също поле → остава последното, старото е в „Промени“.
+const OB=window.OBSHTA||null,OB_K='nap_obshta_v1',OB_MASS=10;
+let ob={user:null,joined:false,since:0,base:{},pend:[]};
+let obOn=false,obErr='',obBusy=false,obT=0,obQ=new Map(),obQT=0,obHold=null,obStop=null,obAct=0,obDown=false,obNews='',obJoinRec=null,obLast=0,obSeen=0;
+const obStr=v=>String(v??'');
+const obRow=r=>{const d={};ARCH_KEYS.forEach(k=>d[k]=obStr(r[k]));return d;};
+const obFull=r=>{if(r.c==='f')r.d=obRow(r.d||{});else if(r.c==='s')r.d={bank:obStr(r.d&&r.d.bank),cash:obStr(r.d&&r.d.cash)};return r;}; // непълен запис се допълва с празни полета
+const obNew=()=>'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const obHash=x=>{const s=JSON.stringify(x);let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)+'.'+s.length;};
+const obLive=()=>!!(OB&&ob.user&&ob.joined);
+const obWhen=t=>{const d=new Date(t),n=new Date(),h=d.toLocaleTimeString('bg-BG',{hour:'2-digit',minute:'2-digit'});return (d.toDateString()===n.toDateString()?'днес':pad2(d.getDate())+'.'+pad2(d.getMonth()+1)+'.'+d.getFullYear())+' в '+h;};
+const obWho=x=>x.by===ob.user?.email?'ти':x.name||x.by;
+const obTtl=d=>'№ '+(archTxt(d.docnum)||'без номер')+' · '+(archTxt(d.name)||archTxt(d.vin)||'без име');
+function obKeep(){try{localStorage.setItem(OB_K,JSON.stringify(ob));}catch(e){obErr='Паметта на браузъра е пълна.';}}
+
+// ── Какво има тук ──
+function obIds(){ // всеки ред получава номер; ред, който вече е в общата база, си взема нейния
+  const seen=new Set(),free=new Map();let first=true;
+  const need=entryData.filter(r=>{if(r.cid&&!seen.has(r.cid)){seen.add(r.cid);return false;}return true;});
+  if(!need.length)return;
+  Object.entries(ob.base).forEach(([id,b])=>{if(b.c==='f'&&!seen.has(id))free.set(archKey(b.d),id);});
+  need.forEach(r=>{const k=archKey(r),id=free.get(k);if(id){free.delete(k);r.cid=id;r.co=ob.base[id].o;}else{r.cid=obNew();delete r.co;}});
+}
+function obRead(){
+  obIds();const m=new Map();
+  entryData.forEach(r=>m.set(r.cid,{c:'f',d:obRow(r),row:r}));
+  if(napData.length)m.set('nap',{c:'n',d:{h:obHash([napData,napMeta])},ttl:napMeta&&napMeta.name||'',j:()=>JSON.stringify([napData,napMeta])});
+  acctFiles.forEach(f=>m.set('a_'+f.id,{c:'a',d:{h:obHash(f)},ttl:(f.period?perShow(f.period)+' · ':'')+f.name,j:()=>JSON.stringify(f)}));
+  Object.entries(salesData).forEach(([p,o])=>Object.entries(o||{}).forEach(([k,v])=>{if(v&&(v.bank||v.cash))m.set('s_'+p+'_'+k,{c:'s',d:{bank:obStr(v.bank),cash:obStr(v.cash)},ttl:((OBJECTS.find(x=>x.id===k)||{}).label||k)+' · '+perShow(p)});}));
+  return m;
+}
+function obDiff(){ // промените, които сървърът още няма
+  const now=obRead(),ops=[],T=Date.now()*1000;let i=0;
+  now.forEach((x,id)=>{
+    const b=ob.base[id];
+    if(!b){
+      if(x.c==='f'&&!['vin','name','docnum','base'].some(k=>x.d[k].trim()))return; // празен ред не се праща
+      if(x.row&&!x.row.co)x.row.co=T-i++;
+      ops.push({t:'add',id,c:x.c,d:x.d,o:x.row?x.row.co:0,ttl:x.row?obTtl(x.d):x.ttl,j:x.j&&x.j()});return;
+    }
+    const d={},was={};let n=0;for(const k in x.d)if(x.d[k]!==obStr(b.d[k])){d[k]=x.d[k];was[k]=obStr(b.d[k]);n++;}
+    if(n)ops.push({t:'set',id,c:x.c,d,was,ttl:x.row?obTtl(x.d):x.ttl,j:x.j&&x.j()});
+  });
+  for(const id in ob.base)if(!now.has(id)){const b=ob.base[id];ops.push({t:'del',id,c:b.c,d:{},was:b.d,ttl:b.c==='f'?obTtl(b.d):b.ttl||''});}
+  return ops;
+}
+
+// ── Изпращане ──
+function obSoon(ms){if(!obLive())return;clearTimeout(obT);obT=setTimeout(obSync,ms??200);}
+// Ако сървърът откаже група промени, тя се дели на две, докато остане само негодната. Другите влизат.
+async function obSend(part,bad){
+  try{
+    const a=await OB.commit(part);
+    part.forEach(x=>{
+      if(x.t==='del'){delete ob.base[x.id];return;}
+      const b=ob.base[x.id]||{c:x.c,d:{},o:x.o,v:0};Object.assign(b.d,x.d);b.by=ob.user.email;b.name=ob.user.name;b.at=a.at;if(x.ttl)b.ttl=x.ttl;ob.base[x.id]=b;
+    });
+    // версията (v) се взема само от получения запис; ако се сложи тук, чужда промяна, която чака на опашката, би се изпуснала
+    obLast=Date.now();
+  }catch(e){
+    if(e.code==='offline'||e.code==='limit'||!obOn||bad.length>7)throw e;
+    if(part.length===1){bad.push({x:part[0],e});return;}
+    const h=part.length>>1;await obSend(part.slice(0,h),bad);await obSend(part.slice(h),bad);
+  }
+}
+async function obSync(){
+  if(!obLive()||obBusy)return;
+  let ops=obDiff();const dels=ops.filter(x=>x.t==='del'&&x.c==='f'),all=Object.values(ob.base).filter(b=>b.c==='f').length;
+  // много изтрити наведнъж не се махат от другите компютри, преди да се потвърди
+  if(obHold&&obHold.ok&&!dels.length)obHold=null;
+  if(dels.length>OB_MASS&&dels.length>all*.03&&!(obHold&&obHold.ok))obHold={n:dels.length};
+  if(obHold&&!obHold.ok){if(dels.length)obHold.n=dels.length;else obHold=null;}
+  if(obHold&&!obHold.ok)ops=ops.filter(x=>!(x.t==='del'&&x.c==='f'));
+  obHoldBar();ob.pend=ops.map(x=>x.id).concat(obHold?dels.map(x=>x.id):[]);obKeep();obStat(ops.length);
+  if(!ops.length||!obOn)return;
+  obBusy=true;const part=ops.slice(0,200),bad=[];let stop=false;
+  try{
+    await obSend(part,bad);
+    obErr=!bad.length?'':(bad[0].e.code==='big'?bad[0].e.msg:`Сървърът не прие ${bad.length===1?'промяната':pl(bad.length,'промяна','промени')} по ${bad[0].x.ttl||'файл'}${bad.length>1?' и др':''}. Другите са записани.`);
+  }catch(e){stop=true;obErr=e.code==='denied'?'Този профил няма достъп.':e.code==='offline'?'':e.msg||'Сървърът не прие промените.';if(e.code==='offline')obOn=false;}
+  obBusy=false;const left=obDiff(),rest=left.filter(x=>!(obHold&&!obHold.ok&&x.t==='del'&&x.c==='f')),n=rest.length,fresh=rest.some(x=>!bad.some(b=>b.x.id===x.id)); // fresh: има и друго за пращане освен отказаното
+  ob.pend=left.map(x=>x.id);obKeep();obStat(n);
+  if(fresh&&obOn&&!stop)obSoon(50);else if(obErr)obSoon(15000);
+}
+
+// ── Получаване ──
+function obGot(list){
+  // v = поредна версия на самия запис; t = време в сървъра, по него се пита „какво е ново“ (ако го няма, върши работа v)
+  list.forEach(r=>{obFull(r);obSeen=Math.max(obSeen,r.t??r.v);const b=ob.base[r.id];if(b&&b.v>=r.v)return;const q=obQ.get(r.id);if(!q||q.v<r.v)obQ.set(r.id,r);});
+  if(!obQ.size)ob.since=Math.max(ob.since,obSeen); // докъде е получено се помни чак когато е и записано тук
+  obPeek();obFlush();
+}
+// Не пипа екрана, докато се пише, натиска или има отворен прозорец
+function obIdle(){
+  if(obDown||Date.now()-obAct<350)return false;
+  if(document.querySelector('.modal-bg.open,dialog[open],details.menu[open]'))return false;
+  const a=document.activeElement;if(!a||!a.closest||!a.closest('main')||!/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))return true;
+  const tr=a.closest('#entryBody tr[data-oi]');
+  if(!tr)return !a.closest('table')&&curTab!=='tab-reports';
+  if(a.tagName==='SELECT')return Date.now()-obAct>6000;
+  const r=entryData[+tr.dataset.oi],f=a.dataset.f;return !!r&&a.value===(f==='period'?perShow(r[f]):obStr(r[f]));
+}
+// Редът на фактурите е еднакъв при всички: последно въведените горе (co). Ред без co (още празен) остава под предишния.
+function obSort(){
+  let co=Infinity,id='';const L=entryData.map((r,i)=>{if(r.co){co=r.co;id=r.cid;}return {r,co,id,i};}),cmp=(a,b)=>a.co===b.co?(a.id<b.id?-1:a.id>b.id?1:a.i-b.i):b.co-a.co;
+  if(L.every((x,i)=>!i||cmp(L[i-1],x)<=0))return false;
+  L.sort(cmp).forEach((x,i)=>{entryData[i]=x.r;});return true;
+}
+function obFlush(){
+  clearTimeout(obQT);if(!obQ.size||!obLive())return;
+  // докато се чака отговор за изпратеното, полученото стои: иначе не се знае кое е по-ново
+  if(obBusy){obQT=setTimeout(obFlush,60);return;}
+  if(!obIdle()){obQT=setTimeout(obFlush,300);return;}
+  const list=[...obQ.values()].sort((a,b)=>(a.o||0)-(b.o||0));obQ.clear();
+  const a=document.activeElement,tr=a&&a.closest&&a.closest('#entryBody tr[data-oi]'),foc=tr&&{id:entryData[+tr.dataset.oi]?.cid,f:a.dataset.f,s:a.selectionStart,e:a.selectionEnd};
+  const box=document.querySelector('.me-wrap'),top=box?box.getBoundingClientRect().top+45:0,anc=curTab==='tab-entry'&&box&&box.scrollTop>4?[...document.querySelectorAll('#entryBody tr[data-oi]')].find(t=>t.getBoundingClientRect().bottom>top):null,ank=anc&&{id:entryData[+anc.dataset.oi]?.cid,y:anc.getBoundingClientRect().top};
+  const by=new Map(entryData.map(r=>[r.cid,r])),mark=new Set(),say=[];let blob=false,sales=false,gone=false;
+  list.forEach(rec=>{
+    const b=ob.base[rec.id];if(b&&b.v>=rec.v)return;
+    const mineRec=rec.by===ob.user.email;
+    if(rec.c==='f'){
+      const r=by.get(rec.id);
+      if(rec.del){
+        const dirty=r&&(!b||ARCH_KEYS.some(k=>obStr(r[k])!==b.d[k]));delete ob.base[rec.id];
+        if(r&&!dirty){entryData.splice(entryData.indexOf(r),1);by.delete(rec.id);gone=true;if(!mineRec)say.push([rec,'изтри '+obTtl(rec.d)]);}
+        else if(r)say.push([rec,'изтри '+obTtl(rec.d)+', но тук е променена и остава']);
+        return;
+      }
+      if(r){let n=0;ARCH_KEYS.forEach(k=>{const cur=obStr(r[k]);if((!b||cur===b.d[k])&&cur!==rec.d[k]){r[k]=rec.d[k];n++;}});if(n){mark.add(rec.id);if(!mineRec)say.push([rec,'промени '+obTtl(rec.d)]);}}
+      else{
+        if(b&&ARCH_KEYS.every(k=>rec.d[k]===b.d[k])){b.v=rec.v;return;} // изтрита тук, още не е изпратено
+        const n={...rec.d,cid:rec.id,co:rec.o},i=entryData.findIndex(x=>x.co&&x.co<rec.o);
+        entryData.splice(i<0?entryData.length:i,0,n);by.set(rec.id,n);mark.add(rec.id);
+        if(!mineRec)say.push([rec,b?'промени '+obTtl(rec.d)+', затова не е изтрита':'въведе '+obTtl(rec.d)]);
+      }
+    }else if(rec.c==='s'){
+      const [,p,k]=rec.id.split('_'),o=(salesData[p]=salesData[p]||{}),cur=o[k]||{bank:'',cash:''},v={};['bank','cash'].forEach(f=>{v[f]=!b||obStr(cur[f])===b.d[f]?(rec.del?'':rec.d[f]):obStr(cur[f]);});if(v.bank!==obStr(cur.bank)||v.cash!==obStr(cur.cash)){o[k]=v;sales=true;}
+      if(!mineRec)say.push([rec,'записа продажби за '+rec.ttl]);
+    }else if(!rec.del&&b&&b.d.h===rec.d.h){/* същият файл */}
+    else if(rec.del&&!b){/* вече е махнат */}
+    else{
+      blob=true;let x=null;try{x=rec.del?null:JSON.parse(rec.j);}catch(e){return;}
+      if(rec.c==='n'){napData=x?x[0]:[];napMeta=x?x[1]:null;if(!mineRec)say.push([rec,rec.del?'махна файла от НАП':'качи файл от НАП']);}
+      else{const id=rec.id.slice(2),i=acctFiles.findIndex(f=>f.id===id);if(i>=0)acctFiles.splice(i,1);if(x)acctFiles.push(x);acctFiles.sort((p,q)=>obStr(p.period).localeCompare(obStr(q.period)));rebuildAcct();if(!mineRec)say.push([rec,(rec.del?'махна дневник ':'качи дневник ')+(rec.ttl||'')]);}
+    }
+    if(rec.del)delete ob.base[rec.id];else ob.base[rec.id]={c:rec.c,d:{...rec.d},o:rec.o,v:rec.v,by:rec.by,name:rec.name,at:rec.at,ttl:rec.ttl};
+  });
+  const ord=obSort();obSave0(SK);if(sales)obSave0(SSALES);if(blob){[SN,SNM,SA,SAM].forEach(k=>obSave0(k));renderNapPreview();renderFileStrips();}
+  ob.since=Math.max(ob.since,obSeen);obKeep();if(!mark.size&&!gone&&!blob&&!sales&&!ord){obSoon(50);return;} // върнало се е само моето
+  pdMergeAll();showTab();renderNavSoon();
+  if(mark.size)document.querySelectorAll('#entryBody tr[data-oi]').forEach(t=>{if(mark.has(entryData[+t.dataset.oi]?.cid))t.classList.add('ob-new');});
+  if(ank){const t=[...document.querySelectorAll('#entryBody tr[data-oi]')].find(t=>entryData[+t.dataset.oi]?.cid===ank.id);if(t)box.scrollTop+=t.getBoundingClientRect().top-ank.y;}
+  if(foc){const t=[...document.querySelectorAll('#entryBody tr[data-oi]')].find(t=>entryData[+t.dataset.oi]?.cid===foc.id),i=t&&t.querySelector(`[data-f="${foc.f}"]`);if(i){i.focus({preventScroll:true});try{i.setSelectionRange(foc.s,foc.e);}catch(e){}}}
+  if(say.length){const [r,t]=say[say.length-1];obNews=say.length>1?`${r.name}: ${say.length} промени`:`${r.name} ${t}`;}
+  obSoon(50);
+}
+// Отворената в момента фактура е променена от друг
+function obPeek(){
+  if(!$('invDlg').open||!inv.row||!inv.row.cid)return;const q=obQ.get(inv.row.cid);if(!q||q.by===ob.user.email)return;
+  const b=ob.base[q.id],ch=q.del?'я изтри':b?ARCH_KEYS.filter(k=>q.d[k]!==b.d[k]).map(k=>obF(k,b.d[k],q.d[k])).join('; '):'';
+  $('obInv').innerHTML=`<div class="msg warn" style="margin:0"><b>${esc(q.name)}</b> току-що ${q.del?ch:'промени тази фактура: '+ch}. Ако запазиш, от теб ще влязат само полетата, които си сменил.</div>`;
+}
+
+// ── Свързване ──
+const obSave0=lsSave;
+function obWire(){ // всяко записване в програмата праща и промените
+  lsSave=k=>{const ok=obSave0(k);if([SK,SN,SNM,SA,SAM,SSALES].includes(k))obSoon();return ok;};
+  const ld=lsDel;lsDel=(...k)=>{ld(...k);if(k.some(x=>[SN,SA,SAM].includes(x)))obSoon();};
+  const as=autoSave;autoSave=()=>{as();obStat();};
+  const tp=takePayDates;takePayDates=raw=>{tp(raw);if(obLive()){obHeal();obSoon();}};
+  clearStorage=obOut;clearEntry=()=>entryData.length&&guardClear(doClearEntry,'Изтрий всички фактури',`Ще се изтрият ${entryData.length} фактури от общата база, и за другите компютри. Преди това ще те попитам още веднъж.`);
+  const oi=openInv;openInv=(i,p,t)=>{oi(i,p,t);obInvLine();};
+  const as2=archShow;archShow=()=>{as2();document.querySelector('#archModal .btn.d').style.display='none';const p=$('archMsg').querySelector('p:last-of-type');if(p)p.innerHTML='<b>Събери</b> добавя липсващите в общата база и не сменя нищо, което е написано.';};
+  const rh=renderHome;renderHome=()=>{rh();$('homeBody').querySelectorAll('.todo span').forEach(s=>{if(s.textContent.startsWith('Фактурите се пазят само в този браузър'))s.textContent='Фактурите са в общата база. Архивът е допълнително копие при теб.';});};
+  const st=switchTab;switchTab=id=>{st(id);if(id==='tab-prom')obFeed();};
+  addEventListener('mousedown',()=>{obDown=true;obAct=Date.now();},true);addEventListener('mouseup',()=>{obDown=false;obAct=Date.now();},true);
+  ['keydown','wheel','touchstart','input'].forEach(e=>addEventListener(e,()=>{obAct=Date.now();},{capture:true,passive:true}));
+  addEventListener('blur',()=>{obDown=false;});
+}
+// Ред, който го има в сървъра, а тук липсва, без да е изтриван от човек (втори прозорец, прекъснат запис), се връща
+function obHeal(){
+  const have=new Set(entryData.map(r=>r.cid)),P=new Set(ob.pend);let n=0;
+  Object.entries(ob.base).filter(([id,b])=>b.c==='f'&&!have.has(id)&&!P.has(id)).sort((a,b)=>a[1].o-b[1].o).forEach(([id,b])=>{const i=entryData.findIndex(x=>x.co&&x.co<b.o);entryData.splice(i<0?entryData.length:i,0,{...b.d,cid:id,co:b.o});n++;});
+  const now=obRead();Object.entries(ob.base).forEach(([id,b])=>{if(b.c==='f'||P.has(id))return;const x=now.get(id);if(!x||Object.keys(b.d).some(k=>x.d[k]!==b.d[k])){delete ob.base[id];ob.since=0;}});
+  if(n)obSave0(SK);
+}
+function obListen(){if(obStop)obStop();obSeen=0;obStop=OB.listen(ob.since,obGot,(on,why)=>{const was=obOn;obOn=on;if(why==='denied')obErr='Този профил няма достъп.';else if(on)obErr='';if(why==='login'){$('obLog').classList.add('open');$('obLogMsg').textContent='Влез отново. Промените от този компютър са запазени и ще се изпратят.';}obStat();if(on&&!was)obSoon(20);if(curTab==='tab-prom')obFeed();});}
+async function obLogin(who){
+  $('obLogMsg').textContent='';
+  try{
+    const u=await OB.signIn(who);if(!u)return;
+    if(ob.user&&ob.user.email!==u.email&&ob.joined)ob={user:null,joined:false,since:0,base:{},pend:[]};
+    ob.user=u;obKeep();$('obLog').classList.remove('open');
+    if(ob.joined){obHeal();obListen();showTab();obStat();return;}
+    await obJoin();
+  }catch(e){$('obLog').classList.add('open');$('obLogMsg').textContent=e.code==='denied'?`${e.email||who} няма достъп до тази база. Помоли собственика да те добави.`:e.code==='offline'?'Няма интернет. За първото влизане е нужен интернет.':'Не се получи: '+(e.message||e.code);}
+}
+// Първо влизане на този компютър: какво има тук и какво има в общата база
+async function obJoin(){
+  const L=(await OB.load()).map(obFull),srv=L.filter(r=>r.c==='f'),mine=entryData;obJoinRec={L,mine,p:null};
+  if(!srv.length){
+    if(!mine.length||OB.auto)return obJoined('add');
+    return obJoinShow('Общата база е още празна',`<p>От този компютър ще се прехвърлят ${pl(mine.length,'фактура','фактури')}, файлът от НАП, дневниците и продажбите. След това всички работят с едни и същи данни.</p>`,`<button class="btn" onclick="archiveXlsx()">Запази архив</button><button class="btn" onclick="obJoined('')">Не сега</button><button class="btn btn-primary" onclick="obJoined('add')">Прехвърли ги</button>`);
+  }
+  if(!mine.length)return obJoined('add');
+  entryData=srv.map(r=>({...r.d,cid:r.id}));let p;try{p=archPlan(mine);}finally{entryData=mine;}
+  obJoinRec.p=p;const nw=p.add.filter(x=>!p.maybe.some(m=>m[0]===x)),one=r=>`№ ${esc(archTxt(r.docnum))||'без номер'} · ${esc(archTxt(r.name)||archTxt(r.vin))} · ${esc(archTxt(r.date))} · ${esc(normAmt(r.base))}`,det=(t,l)=>l.length?`<details class="arch-d"><summary>${t}</summary><div class="arch-list">${l.join('<br>')}</div></details>`:'',line=(t,n)=>`<div class="arch-l"><span>${t}</span><b>${n}</b></div>`;
+  if(!p.add.length&&!p.diff.length)return obJoined('');
+  const val=v=>esc(archTxt(v))||'празно',fl=p.fill.length;
+  obJoinShow('Първо влизане на този компютър',
+    line('Фактури в общата база',srv.length)+line('Вече ги има там',p.same+p.diff.length)+line('Има ги само на този компютър',nw.length)+det('Виж ги',nw.map(one))
+    +(p.maybe.length?`<div class="msg warn" style="margin:10px 0">${pl(p.maybe.length,'фактура прилича','фактури приличат')} на вече въведени: същата сума, но друг номер, ЕИК или дата. Няма да се ${p.maybe.length===1?'добави':'добавят'}.<div class="arch-list">${p.maybe.map(([x,y])=>'тук '+one(x)+'<br>&nbsp;&nbsp;в базата '+one(y)).join('<br>')}</div></div>`:'')
+    +(fl?line('Празно в базата, а тук е попълнено: '+archFillTxt(p.fill),fl):'')
+    +(p.keep.length?line('С други данни в базата',p.keep.length)+det('Виж разликите',p.keep.map(d=>one(d.y)+'<br>&nbsp;&nbsp;'+d.f.map(([k,n])=>`${n}: тук <b>${val(d.x[k])}</b>, в базата <b>${val(d.y[k])}</b>`).join('; '))):'')
+    +`<p style="margin:12px 0 0">Остава написаното в общата база.${p.keep.length||p.maybe.length?' Първо запази архив, за да имаш и тукашното.':''}</p>`,
+    '<button class="btn" onclick="archiveXlsx()">Запази архив</button>'+(nw.length||fl?`<button class="btn" onclick="obJoined('')">Без тях</button><button class="btn btn-primary" onclick="obJoined('add')">${nw.length?`Добави ${nw.length===1?'я':'ги'} в общата база`:'Попълни празното'}</button>`:`<button class="btn btn-primary" onclick="obJoined('')">Продължи</button>`));
+}
+function obJoinShow(t,h,b){$('obJoinT').textContent=t;$('obJoinMsg').innerHTML=h;$('obJoinBtn').innerHTML=b;$('obJoinM').classList.add('open');}
+function obJoined(how){
+  $('obJoinM').classList.remove('open');const {L,mine,p}=obJoinRec;obJoinRec=null;
+  const srv=L.filter(r=>r.c==='f').sort((a,b)=>b.o-a.o);
+  if(!srv.length&&!how&&mine.length){ob.user=null;obKeep();$('obLog').classList.add('open');return;}
+  ob.base={};ob.since=0;ob.pend=[];
+  L.forEach(r=>{ob.base[r.id]={c:r.c,d:{...r.d},o:r.o,v:r.v,by:r.by,name:r.name,at:r.at,ttl:r.ttl};ob.since=Math.max(ob.since,r.t??r.v);});
+  if(srv.length){
+    const add=how&&p?p.add.filter(x=>!p.maybe.some(m=>m[0]===x)).map(x=>{const n={...x};delete n.cid;delete n.co;return n;}):[];
+    entryData=add.concat(srv.map(r=>({...r.d,cid:r.id,co:r.o})));
+    if(how&&p){const at=new Map(entryData.map(r=>[r.cid,r]));p.fill.forEach(z=>{const r=at.get(z.y.cid);if(r&&!archTxt(r[z.f]))r[z.f]=z.v;});}
+    L.forEach(r=>{
+      if(r.c==='n'){const x=JSON.parse(r.j);napData=x[0];napMeta=x[1];}
+      else if(r.c==='a'){const x=JSON.parse(r.j);acctFiles=acctFiles.filter(f=>f.id!==x.id&&!(f.period&&f.period===x.period));acctFiles.push(x);}
+      else if(r.c==='s'){const [,a,k]=r.id.split('_');(salesData[a]=salesData[a]||{})[k]={...r.d};}
+    });
+    acctFiles.sort((a,b)=>obStr(a.period).localeCompare(obStr(b.period)));rebuildAcct();
+  }else entryData=mine;
+  ob.joined=true;clearUndo();[SK,SN,SNM,SA,SAM,SSALES].forEach(k=>obSave0(k));obKeep();
+  renderNapPreview();renderFileStrips();pdMergeAll();resetEntryFilter();showTab();renderNav();obListen();obSoon(10);
+}
+// Излизане: данните се махат от този компютър, в общата база остават
+function obOut(){
+  const n=obDiff().length;
+  guardClear(()=>{
+    if(obStop)obStop();obStop=null;OB.signOut();obQ.clear();obHold=null;obHoldBar();ob={user:null,joined:false,since:0,base:{},pend:[]};
+    napData=[];entryData=[];compareRows=[];ocrRows=[];ocrQueue=[];acctData=[];tripleRows=[];napMeta=null;acctMeta=null;acctFiles=[];salesData={};
+    lsDel(SK,SN,OCR_STAGE_LS,SA,SNM,SAM,SAR,SSALES,OB_K);clearUndo();renderNapPreview();renderOcr();renderOcrQueue();renderFileStrips();updateArchiveInfo();switchTab('tab-home');obStat();$('obLog').classList.add('open');
+  },'Излез от този компютър',(n?`Внимание: ${pl(n,'промяна още не е изпратена','промени още не са изпратени')} и ще се ${n===1?'изгуби':'изгубят'}. `:'')+'Фактурите се махат от този браузър и остават в общата база. Щом влезеш пак, ще ги видиш отново.');
+}
+
+// ── Екран ──
+const obFN={docnum:'номер',vin:'ЕИК',...Object.fromEntries(ARCH_CMP),bank:'банка',cash:'в брой'};
+const obV=(k,v)=>k==='period'?perShow(v):k==='doctype'?shortType(v):v;
+const obF=(k,a,b)=>`${obFN[k]}: ${archTxt(a)?`<s>${esc(obV(k,a))}</s>`:'празно'} → <b>${archTxt(b)?esc(obV(k,b)):'празно'}</b>`;
+const obCh=h=>h.t==='add'?({f:'въведена',n:'качен файл от НАП',a:'качен дневник',s:'записани продажби'})[h.c]:h.t==='del'?({f:'изтрита',n:'махнат файл от НАП',a:'махнат дневник',s:'изтрити продажби'})[h.c]:h.c==='n'?'сменен файл от НАП':h.c==='a'?'сменен дневник':Object.keys(h.d).map(k=>obF(k,h.was[k],h.d[k])).join('<br>');
+function obStat(n){
+  const e=$('obBox');if(!e)return;if(!obLive()){e.innerHTML='';$('savedTxt').style.display='';return;}
+  $('savedTxt').style.display='none';if(n===undefined)n=obDiff().length-(obHold&&!obHold.ok?obHold.n:0);
+  const k=obErr?'bad':!obOn?'off':n>0?'go':'ok',t=obErr||(!obOn?'Няма интернет':n>0?'Изпраща се…':'Общо за всички'),s=!obOn?(n>0?pl(n,'промяна чака','промени чакат'):'Работи спокойно, ще се изпрати само'):obLast?'Записано в '+new Date(obLast).toLocaleTimeString('bg-BG',{hour:'2-digit',minute:'2-digit'}):'Всичко е записано';
+  e.innerHTML=`<div class="ob-s ${k}"><i></i><b>${esc(t)}</b><span>${esc(s)}</span></div>${obNews?`<div class="ob-n">${esc(obNews)}</div>`:''}<div class="ob-u"><span>${esc(ob.user.name)}</span><button class="lnk" onclick="obOut()">Изход</button></div>`;
+}
+function obHoldBar(){const h=obHold&&!obHold.ok;$('obHoldB').style.display=h?'flex':'none';if(h)$('obHoldT').textContent=`От този компютър са изтрити ${obHold.n} фактури. Другите още ги виждат.`;}
+function obHoldGo(){obHold={ok:true,n:0};obHoldBar();clearUndo();obSync();}
+function obHoldBack(){obHold=null;ob.pend=[];obHeal();obHoldBar();clearUndo();obSave0(SK);showTab();renderNav();obSoon(10);}
+let obHist='';
+function obInvLine(){
+  const b=inv.row&&ob.base[inv.row.cid];obHist='';
+  $('obInv').innerHTML=b&&b.at?`<div class="ob-l">Последна промяна: ${esc(obWho(b))}, ${obWhen(b.at)}. <button type="button" class="lnk" onclick="obHistory()">История</button></div>`:'';
+}
+async function obHistory(){
+  const id=inv.row&&inv.row.cid;if(!id)return;
+  try{const l=await OB.history(id);if(!$('invDlg').open||inv.row?.cid!==id)return;$('obInv').innerHTML=`<div class="ob-h">${l.map(h=>`<div><span>${obWhen(h.at)}</span><b>${esc(obWho(h))}</b><span>${obCh(h)}</span></div>`).join('')}</div>`;}
+  catch(e){$('obInv').innerHTML='<div class="ob-l">Историята се вижда само с интернет.</div>';}
+}
+let obFF='all';
+async function obFeed(f){
+  if(f)obFF=f;const el=$('obFeedB');
+  document.querySelectorAll('#tab-prom .chip').forEach(c=>c.classList.toggle('on',c.dataset.f===obFF));
+  let l;try{l=await OB.feed(obFF);}catch(e){el.innerHTML='<div class="empty">Промените се виждат само с интернет.</div>';return;}
+  const have=new Set(entryData.map(r=>r.cid));
+  el.innerHTML=l.length?`<div class="table-wrap"><table class="data-table"><thead><tr><th>Кога</th><th>Кой</th><th>Какво</th><th>Промяна</th><th></th></tr></thead><tbody>${l.map(h=>`<tr><td>${obWhen(h.at)}</td><td>${esc(obWho(h))}</td><td>${esc(h.ttl||'')}</td><td>${obCh(h)}</td><td>${h.c!=='f'?'':have.has(h.rid)?`<button class="btn s" onclick="obOpen('${h.rid}')">Отвори</button>`:h.t==='del'?`<button class="btn s" onclick="obBack('${h.rid}')">Върни</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${obFF==='del'?'Няма изтрити фактури.':'Още няма промени.'}</div>`;
+}
+function obOpen(id){const i=entryData.findIndex(r=>r.cid===id);if(i>=0)openInv(i);}
+async function obBack(id){
+  const h=(await OB.history(id)).find(x=>x.t==='del');if(!h||entryData.some(r=>r.cid===id))return;
+  const r={...h.was,cid:id};entryData=[r,...entryData];newRows.add(r);autoSave();await new Promise(r=>setTimeout(r,500));obFeed();showEntryMsg('Върната е '+esc(obTtl(r))+'.','ok');
+}
+function obDom(){
+  $('savedTxt').insertAdjacentHTML('afterend','<div id="obBox"></div>');
+  document.querySelector('.nav[data-t="tab-arch"]').insertAdjacentHTML('beforebegin','<button class="nav" data-t="tab-prom" onclick="switchTab(\'tab-prom\')">Промени</button>');
+  $('tab-arch').insertAdjacentHTML('beforebegin','<section class="panel" id="tab-prom"><div class="head"><h1>Промени</h1><p>Кой какво е въвел, сменил или изтрил, от всички компютри. Изтритото може да се върне.</p></div><div class="tools"><button class="chip on" data-f="all" onclick="obFeed(\'all\')">Всички</button><button class="chip" data-f="del" onclick="obFeed(\'del\')">Изтрити</button></div><div id="obFeedB"></div></section>');
+  $('invMsg').insertAdjacentHTML('beforebegin','<div id="obInv"></div>');
+  $('verBar').insertAdjacentHTML('afterend','<div id="obHoldB" class="ob-hold" role="alert"><span id="obHoldT"></span><button class="btn btn-primary" onclick="obHoldBack()">Върни ги</button><button class="btn d" onclick="obHoldGo()">Изтрий ги за всички</button></div>');
+  document.body.insertAdjacentHTML('beforeend',`<div class="modal-bg" id="obJoinM"><div class="modal" style="width:560px"><h3 id="obJoinT"></h3><div id="obJoinMsg"></div><div class="modal-row" id="obJoinBtn"></div></div></div>
+    <div id="obLog"><div class="card"><h2>НАП Справка</h2><p>Фактурите са в обща база. Влизат само хората, на които собственикът е дал достъп.</p>${OB.signHtml||'<button class="btn btn-primary" onclick="obLogin()">Вход с Google</button>'}<p id="obLogMsg" role="alert"></p></div></div>`);
+  document.querySelector('#tab-arch .head p').textContent='Фактурите са в общата база и се виждат от всички компютри. Архивът е допълнително копие при теб, за всеки случай.';
+  const c=[...document.querySelectorAll('#tab-set .card')].pop();c.innerHTML='<h2>Излез от този компютър</h2><p>Маха фактурите от този браузър. В общата база остават и другите компютри не се променят.</p><div class="tools" style="margin:12px 0 0"><button class="btn d" onclick="obOut()">Излез</button></div>';
+}
+if(OB){
+  obWire();
+  addEventListener('DOMContentLoaded',()=>{
+    try{const s=JSON.parse(localStorage.getItem(OB_K)||'null');if(s)ob=s;}catch(e){}
+    obDom();
+    if(ob.user&&ob.joined){obHeal();obListen();showTab();obStat();}
+    else if(OB.auto)obLogin(OB.auto);
+    else $('obLog').classList.add('open');
+  });
+}
 </script>
 </body>
 </html>
