@@ -145,7 +145,7 @@ svg text{font:12px var(--font);fill:var(--ink2)}
   .wrap,.card{border:0;overflow:visible;padding:0}th{position:static}td,th{padding:4px 6px}tr{break-inside:avoid}thead{display:table-header-group}
 }
 </style>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
 </head>
 <body>
 <div class="app"><nav class="side" id="side" aria-label="Меню"></nav><main id="main"></main></div>
@@ -1223,16 +1223,18 @@ async function napRestore(nap,over){
   for(const k of ['reports_sales_v1','partner_dir_v1'])if(nap[k]){const a=P(nap[k])||{},b=lsJson(k,{});put(k,over?{...b,...a}:{...a,...b});}
   return r;
 }
+// Щом фактурите от НАП Справка са в общата база, архивът не ги пипа: старите стойности щяха да отидат при всички
+const napBase=()=>{const o=lsJson('nap_obshta_v1',null);return !!(o&&o.joined);};
 async function restoreFile(f){
   let o;try{o=JSON.parse(await f.text());}catch(e){toast('Това не е архив от тази програма.');return;}
   if(o&&o.kind===ARH+'-zaklyuchen'){const pw=await askPw();if(pw===null)return;try{o=JSON.parse(await openTxt(o,pw));}catch(e){toast('Паролата не е вярна или файлът е повреден.');return;}}
-  const s=o&&o.kind===ARH?o.state:o,nap=o&&o.kind===ARH?o.nap:null;if(!s||!Array.isArray(s.docs)||!Array.isArray(s.moves)){toast('Това не е архив от тази програма.');return;}
+  const s=o&&o.kind===ARH?o.state:o,inBase=!!(o&&o.kind===ARH&&o.nap)&&napBase(),nap=o&&o.kind===ARH&&!inBase?o.nap:null;if(!s||!Array.isArray(s.docs)||!Array.isArray(s.moves)){toast('Това не е архив от тази програма.');return;}
   const nr=nap?((()=>{try{return JSON.parse(nap[NAPK]||'[]').length;}catch(e){return 0;}})()):0,empty=!st.docs.length&&!st.moves.length,napE=!napList(NAPK).length;
   let how='rep';if(!(empty&&(napE||!nr))){how=await ask('Какво да направя с архива?','В архива'+(o.at?' от '+fd(E.iso(new Date(o.at)))+', '+new Date(o.at).toTimeString().slice(0,5)+' ч.,':'')+' има '+pl(s.docs.length,'фактура','фактури')+', '+pl(s.moves.length,'движение','движения')+(nap?' и '+pl(nr,'ред','реда')+' от НАП Справка':'')+'. Тук има '+pl(st.docs.length,'фактура','фактури')+' и '+pl(st.moves.length,'движение','движения')+'.<br><br><b>Събери</b> добавя липсващото и не трие нищо тук. <b>Замени</b> слага архива на мястото на данните в „Разплащания“.'+(nap?'<br><br>Ако НАП Справка е отворена, първо я затвори, за да не презапише върнатото.':''),[['mer','Събери'],['rep','Замени'],[null,'Отказ']]);if(!how)return;}
   let r=null;const ok=commit(how==='mer'?'Архивът е събран с данните тук.':'Архивът е върнат.',()=>{if(how==='mer')r=mergeState(s);else{st=hydrate(s);}results=[];sel.clear();});if(!ok)return;if(how==='rep')st.dirty=0;
   let n=null;if(nap)try{n=await napRestore(nap,how==='rep');}catch(e){toast('НАП Справка не се върна изцяло: паметта на браузъра е пълна.');}
   const M=napRead().M;st.docs.forEach(d=>{if(d.nap&&!M.has(d.nap)){delete d.nap;delete d.napOwn;delete d.napV;}});napSeen='';napSync(true);
-  results=[{c:r&&(r.conf||r.diff)?'w':'ok',h:'<b>'+(r?'Архивът е събран с данните тук.':'Архивът е върнат.')+'</b>'+(r?'<br>'+[pl(r.docs,'нова фактура','нови фактури'),pl(r.moves,'ново движение','нови движения'),pl(r.sett,'ново разнасяне','нови разнасяния')].join(', ')+'.':'')+(r&&r.diff?'<br>При '+pl(r.diff,'фактура','фактури')+' сумата в архива е друга. Оставена е тукашната.':'')+(r&&r.conf?'<br>'+pl(r.conf,'разнасяне от архива е пропуснато','разнасяния от архива са пропуснати')+', защото тук фактурата или плащането вече са разнесени.':'')+(n?'<br>НАП Справка: '+pl(n.add,'нов ред','нови реда')+(n.diff?', '+pl(n.diff,'ред се различаваше','реда се различаваха')+(how==='rep'?' и е взето от архива':' и е оставено тукашното'):'')+'. Ако е отворена, презареди я.':'')}];
+  results=[{c:r&&(r.conf||r.diff)?'w':'ok',h:'<b>'+(r?'Архивът е събран с данните тук.':'Архивът е върнат.')+'</b>'+(r?'<br>'+[pl(r.docs,'нова фактура','нови фактури'),pl(r.moves,'ново движение','нови движения'),pl(r.sett,'ново разнасяне','нови разнасяния')].join(', ')+'.':'')+(r&&r.diff?'<br>При '+pl(r.diff,'фактура','фактури')+' сумата в архива е друга. Оставена е тукашната.':'')+(r&&r.conf?'<br>'+pl(r.conf,'разнасяне от архива е пропуснато','разнасяния от архива са пропуснати')+', защото тук фактурата или плащането вече са разнесени.':'')+(n?'<br>НАП Справка: '+pl(n.add,'нов ред','нови реда')+(n.diff?', '+pl(n.diff,'ред се различаваше','реда се различаваха')+(how==='rep'?' и е взето от архива':' и е оставено тукашното'):'')+'. Ако е отворена, презареди я.':'')+(inBase?'<br>Фактурите на НАП Справка не са взети от архива, защото вече са в общата база.':'')}];
   save();go('files');
 }
 
