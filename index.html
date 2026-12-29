@@ -2,7 +2,7 @@
 <html lang="bg">
 <head>
 <meta charset="UTF-8">
-<meta name="ver" content="bd9edee877">
+<meta name="ver" content="c1eb148e7c">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>НАП Справка</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4f91'/%3E%3Cpath d='M9 8h14M9 14h14M9 20h8' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -45,6 +45,7 @@ a{color:var(--brand)}
 main{padding:22px 22px 60px;min-width:0;max-width:1620px}
 .panel{display:none}.panel.active{display:block}
 .head{display:flex;align-items:flex-end;gap:6px 14px;flex-wrap:wrap;margin-bottom:16px}
+.btn.back{display:none;align-self:center;padding:5px 11px}.bk .btn.back{display:inline-flex}
 .head h1{font-size:23px;font-weight:700;letter-spacing:-.5px;line-height:1.2}
 .head p{color:var(--ink2);flex:0 0 100%;order:3}
 .head .r{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
@@ -635,9 +636,10 @@ dialog::backdrop{background:rgba(26,24,20,.5)}
 // bazi/firma е истинската база, bazi/proba е за проби с измислени данни. Във всяка:
 // zapisi/{id}: текущото състояние на всеки запис (изтритото остава с del:true). dnevnik: кой какво е сменил, само се допълва.
 // cfg={fb: настройките от конзолата на Firebase, baza:'firma'|'proba', ime: за два профила в една страница (само при проба)}.
+// При Разплащания: baza 'razpl' (или 'razpl-proba'), del: кой вид записи се показват като изтрити, pripokri: припокриване в ms.
 // Достъпът не зависи от cfg, а от правилата в сървъра (pravila.rules).
 window.obFirebase=(cfg,sdk)=>{
-  const U='https://www.gstatic.com/firebasejs/13.5.1/firebase-',OVER=5*60e3; // OVER: припокриване, за да не се изпусне запис, влязъл в същия миг
+  const U='https://www.gstatic.com/firebasejs/13.5.1/firebase-',OVER=cfg.pripokri||5*60e3; // OVER: припокриване, за да не се изпусне запис, влязъл в същия миг
   const err=(code,x)=>Object.assign(new Error(x&&x.msg||code),{code},x);
   const bad=e=>{
     if(!e||e.ob)return e;const c=String(e.code||'');
@@ -673,6 +675,7 @@ window.obFirebase=(cfg,sdk)=>{
       try{await F.getDocsFromServer(F.query(s.rec,F.limit(1)));}catch(e){const b=bad(e);await F.signOut(auth).catch(()=>{});throw b.code==='denied'?err('denied',{ob:1,email:u.email}):b;}
       return u;
     },
+    async who(){return me(await start())||null;}, // кой вече е влязъл: входът е общ за двете програми
     signOut(){start().then(s=>s.F.signOut(s.auth)).catch(()=>{});},
     async load(){return Promise.all((await get(s=>s.F.query(s.rec,s.F.where('del','==',false)))).map(read));},
     listen(since,got,state){
@@ -695,7 +698,7 @@ window.obFirebase=(cfg,sdk)=>{
       addEventListener('online',net);addEventListener('offline',off);go();
       return ()=>{dead=true;clearTimeout(tm);if(stop)stop();removeEventListener('online',net);removeEventListener('offline',off);};
     },
-    async commit(ops){
+    async commit(ops,logs){ // logs: редове за „Промени“ вместо по един на запис
       try{
         const s=await start(),{F}=s,u=me(s);if(!u)throw err('denied',{ob:1});const by=u.email,name=u.name;
         const J=await Promise.all(ops.map(o=>o.j?pack(o.j):null));
@@ -703,13 +706,13 @@ window.obFirebase=(cfg,sdk)=>{
         await lim(F.runTransaction(s.db,async tx=>{ops.forEach((o,i)=>{
           const del=o.t==='del',t=F.serverTimestamp();
           tx.set(F.doc(s.rec,o.id),{c:o.c,del,by,name,t,v:F.increment(1),...(del?{}:{d:o.d}),...(o.o?{o:o.o}:{}),...(o.ttl?{ttl:o.ttl}:{}),...(J[i]?{j:F.Bytes.fromUint8Array(J[i])}:{})},{merge:true});
-          tx.set(F.doc(s.log),{rid:o.id,c:o.c,t:o.t,d:o.d,was:o.was||{},ttl:o.ttl||'',by,name,at:t});
-        });}));
+          if(!logs)tx.set(F.doc(s.log),{rid:o.id,c:o.c,t:o.t,d:o.d,was:o.was||{},ttl:o.ttl||'',by,name,at:t});
+        });if(logs)logs.forEach(h=>tx.set(F.doc(s.log),{rid:'',c:h.c,t:h.t,d:h.d||{},was:{},ttl:h.ttl||'',by,name,at:F.serverTimestamp()}));}));
         return {at:Date.now(),v:{}};
       }catch(e){const b=bad(e);if(b.code==='offline'&&again)again();throw b;}
     },
     async feed(f){
-      if(f==='del')return (await get(s=>s.F.query(s.rec,s.F.where('del','==',true),s.F.where('c','==','f')))).map(x=>{const r=x.data();return {rid:x.id,c:r.c,t:'del',d:{},was:r.d,ttl:r.ttl,by:r.by,name:r.name,at:r.t.toMillis()};}).sort((a,b)=>b.at-a.at);
+      if(f==='del')return (await get(s=>s.F.query(s.rec,s.F.where('del','==',true),s.F.where('c','==',cfg.del||'f')))).map(x=>{const r=x.data();return {rid:x.id,c:r.c,t:'del',d:{},was:r.d,ttl:r.ttl,by:r.by,name:r.name,at:r.t.toMillis()};}).sort((a,b)=>b.at-a.at);
       return (await get(s=>s.F.query(s.log,s.F.orderBy('at','desc'),s.F.limit(60)))).map(hist);
     },
     async history(id){return (await get(s=>s.F.query(s.log,s.F.where('rid','==',id)))).map(hist).sort((a,b)=>b.at-a.at);}
@@ -2899,6 +2902,42 @@ function exportMissing(){
 function showHtml(id,h){$(id).innerHTML=h;}
 let phoneWas=isPhone();
 addEventListener('resize',()=>{if(isPhone()!==phoneWas){phoneWas=isPhone();if(curTab==='tab-entry')renderEntry();}});
+// ══════════════════════════ НАЗАД ══════════════════════════
+// Всеки екран влиза в историята на браузъра с филтрите и мястото си. „← Назад“ в програмата, бутонът на браузъра и Alt+← правят едно и също.
+const BK_BTN='<button class="btn back" onclick="history.back()">← Назад</button>',BK_V=['entrySearch','entryMonth','entryPay','searchBox','filterPeriod','tripleSearch','triplePeriod'];
+let bkN=0,bkFrom='',bkT=0,bkSkip=false,bkOn=false,bkTyped=false;
+const bkName=()=>{const n=document.querySelector(`.nav[data-t="${curTab}"]`);return n?n.firstChild.textContent.trim():'';};
+function bkPut(push){
+  clearTimeout(bkT);if(!bkOn)return;
+  try{history[push?'pushState':'replaceState']({nap:1,n:bkN,from:bkFrom,tab:curTab,rep:repTab,f:[entryF,currentFilter,tripleFilter],v:BK_V.map(k=>$(k).value),y:push?0:Math.round(scrollY)},'');}catch(e){}
+}
+const bkSoon=()=>{clearTimeout(bkT);bkT=setTimeout(()=>bkPut(),300);};
+function bkShow(){document.body.classList.toggle('bk',bkN>0);document.querySelectorAll('.back').forEach(b=>b.title='Към „'+bkFrom+'“');}
+function bkTake(s){
+  bkN=s.n||0;bkFrom=s.from||'';[entryF,currentFilter,tripleFilter]=s.f;setRep(s.rep);
+  BK_V.forEach((k,i)=>{const e=$(k),v=s.v[i]||'';if(e.tagName==='SELECT'&&v&&![...e.options].some(o=>o.value===v))e.insertAdjacentHTML('beforeend',`<option value="${esc(v)}"></option>`);e.value=v;});
+  bkTab(document.getElementById(s.tab)?s.tab:'tab-home');bkShow();
+}
+const bkTab=switchTab;
+switchTab=id=>{
+  const nw=id!==curTab;bkPut();const nm=bkName();bkTab(id);if(nw&&bkOn){bkN++;bkFrom=nm;}bkShow();bkPut(nw);
+};
+const bkInv=openInv;openInv=(...a)=>{bkInv(...a);bkTyped=false;};
+addEventListener('popstate',e=>{
+  if(bkSkip){bkSkip=false;return;}const s=e.state;if(!s||!s.nap)return;
+  if($('invDlg').open){ // отворена фактура: първо се затваря тя, а ако в нея вече е писано, остава отворена
+    const f=s.n<bkN;if(!bkTyped)$('invDlg').close();else $('invMsg').innerHTML='<div class="msg warn">Фактурата още не е записана. Натисни „Запази“ или „Отказ“.</div>';
+    if(f||bkTyped){bkSkip=true;history.go(f?1:-1);return;}
+  }
+  bkTake(s);scrollTo(0,s.y||0);
+});
+['click','change','input','scroll'].forEach(t=>addEventListener(t,bkSoon,{passive:true}));
+addEventListener('DOMContentLoaded',()=>{
+  $('invDlg').addEventListener('input',()=>{bkTyped=true;});
+  document.querySelectorAll('.panel>.head').forEach(h=>h.insertAdjacentHTML('afterbegin',BK_BTN));
+  try{history.scrollRestoration='manual';}catch(e){}
+  bkOn=true;const s=history.state;if(s&&s.nap){bkTake(s);scrollTo(0,s.y||0);}else bkPut(); // при обновяване се остава на същия екран
+});
 
 // ══════════════════════════ ОБЩА БАЗА ══════════════════════════
 // Работи само ако преди програмата е зададено window.OBSHTA (връзката към сървъра). Без него нищо не се променя.
@@ -3191,7 +3230,7 @@ async function obBack(id){
 function obDom(){
   $('savedTxt').insertAdjacentHTML('afterend','<div id="obBox"></div>');
   document.querySelector('.nav[data-t="tab-arch"]').insertAdjacentHTML('beforebegin','<button class="nav" data-t="tab-prom" onclick="switchTab(\'tab-prom\')">Промени</button>');
-  $('tab-arch').insertAdjacentHTML('beforebegin','<section class="panel" id="tab-prom"><div class="head"><h1>Промени</h1><p>Кой какво е въвел, сменил или изтрил, от всички компютри. Изтритото може да се върне.</p></div><div class="tools"><button class="chip on" data-f="all" onclick="obFeed(\'all\')">Всички</button><button class="chip" data-f="del" onclick="obFeed(\'del\')">Изтрити</button></div><div id="obFeedB"></div></section>');
+  $('tab-arch').insertAdjacentHTML('beforebegin','<section class="panel" id="tab-prom"><div class="head">'+BK_BTN+'<h1>Промени</h1><p>Кой какво е въвел, сменил или изтрил, от всички компютри. Изтритото може да се върне.</p></div><div class="tools"><button class="chip on" data-f="all" onclick="obFeed(\'all\')">Всички</button><button class="chip" data-f="del" onclick="obFeed(\'del\')">Изтрити</button></div><div id="obFeedB"></div></section>');
   $('invMsg').insertAdjacentHTML('beforebegin','<div id="obInv"></div>');
   $('verBar').insertAdjacentHTML('afterend','<div id="obHoldB" class="ob-hold" role="alert"><span id="obHoldT"></span><button class="btn btn-primary" onclick="obHoldBack()">Върни ги</button><button class="btn d" onclick="obHoldGo()">Изтрий ги за всички</button></div>');
   document.body.insertAdjacentHTML('beforeend',`<div class="modal-bg" id="obJoinM"><div class="modal" style="width:560px"><h3 id="obJoinT"></h3><div id="obJoinMsg"></div><div class="modal-row" id="obJoinBtn"></div></div></div>
