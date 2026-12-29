@@ -2,6 +2,7 @@
 <html lang="bg">
 <head>
 <meta charset="UTF-8">
+<meta name="ver" content="df74175f32">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Разплащания · фактури и банка</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6b4a'/%3E%3Cpath d='M8 17l5 5L24 10' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -131,10 +132,19 @@ dialog::backdrop{background:rgba(26,24,20,.5)}
 .cov td,.cov th{text-align:center;padding:7px 6px}.cov td:first-child,.cov th:first-child{text-align:left;white-space:nowrap}.cov .no{background:var(--warn-l);color:var(--warn)}
 svg text{font:12px var(--font);fill:var(--ink2)}
 .busy{cursor:progress}
+.back{align-self:center;padding:5px 11px}
+/* обща база */
+.ob-s{display:grid;grid-template-columns:8px 1fr;gap:0 8px;align-items:center}.ob-s i{width:8px;height:8px;border-radius:50%;background:#5fbf74}.ob-s b{color:#f0ede6;font-weight:600}.ob-s span{grid-column:2}
+.ob-s.off i,.ob-s.go i{background:#f2b84b}.ob-s.bad i{background:#ff8a80}.ob-s.bad b{color:#ffb4ad}
+.ob-n{margin-top:8px;padding-top:8px;border-top:1px solid #35312a;overflow-wrap:anywhere}
+.ob-u{display:flex;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #35312a}.ob-u .lnk{color:#8fd6b1;font-size:12px}
+.ob-l{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-bottom:1px solid var(--line2)}
+#obGate{position:fixed;inset:0;z-index:40;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto}#obGate .card{width:min(430px,100%);padding:26px 28px;display:grid;gap:14px;margin:0}#obGate h2{font-size:22px;margin:0}#obGate .btn{justify-self:start}#obGate .foot{margin-top:4px}#obMsg:empty{display:none}
+#obHold,#verBar{position:sticky;top:0;z-index:30;background:var(--warn-l);border-bottom:1px solid #efdfb4;padding:9px 20px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;font-weight:500}
 @media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.reps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:820px){
   .app{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:8px;align-items:center}
-  .brand small,.nav-sep,.saved{display:none}.nav{width:auto;white-space:nowrap}main{padding:16px 14px 80px}
+  .brand small,.nav-sep,.ob-n{display:none}.saved{margin:0;padding:4px 10px}.saved:empty{display:none}.ob-u{border:0;margin:0;padding:0}.saved:has(.ob-s){display:flex;gap:14px;align-items:center;flex:none}.nav{width:auto;white-space:nowrap}main{padding:16px 14px 80px}
   .g2,.reps{grid-template-columns:minmax(0,1fr)}.form{grid-template-columns:repeat(2,minmax(0,1fr))}input[type=search]{width:100%}.tile .v{font-size:20px}
 }
 @media (max-width:480px){.side{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.todo>div{grid-template-columns:22px minmax(0,1fr)}.todo>div>:nth-child(3){grid-column:2;justify-self:start}
@@ -149,6 +159,96 @@ svg text{font:12px var(--font);fill:var(--ink2)}
 </head>
 <body>
 <div class="app"><nav class="side" id="side" aria-label="Меню"></nav><main id="main"></main></div>
+<script>
+// Връзка с истинския сървър на Google (Firebase): вход с Google и база Firestore. Дава това, което obshta.js очаква от window.OBSHTA.
+// bazi/firma е истинската база, bazi/proba е за проби с измислени данни. Във всяка:
+// zapisi/{id}: текущото състояние на всеки запис (изтритото остава с del:true). dnevnik: кой какво е сменил, само се допълва.
+// cfg={fb: настройките от конзолата на Firebase, baza:'firma'|'proba', ime: за два профила в една страница (само при проба)}.
+// При Разплащания: baza 'razpl' (или 'razpl-proba'), del: кой вид записи се показват като изтрити, pripokri: припокриване в ms.
+// Достъпът не зависи от cfg, а от правилата в сървъра (pravila.rules).
+window.obFirebase=(cfg,sdk)=>{
+  const U='https://www.gstatic.com/firebasejs/13.5.1/firebase-',OVER=cfg.pripokri||5*60e3; // OVER: припокриване, за да не се изпусне запис, влязъл в същия миг
+  const err=(code,x)=>Object.assign(new Error(x&&x.msg||code),{code},x);
+  const bad=e=>{
+    if(!e||e.ob)return e;const c=String(e.code||'');
+    if(/permission-denied|unauthenticated/.test(c))return err('denied',{ob:1});
+    if(/unavailable|deadline-exceeded|network-request-failed|aborted|cancelled|offline/.test(c))return err('offline',{ob:1});
+    if(/resource-exhausted/.test(c))return err('limit',{ob:1,msg:'Безплатният лимит на Google за днес е стигнат. Промените чакат тук.'});
+    console.warn('Firebase:',c,e.message);return err('other',{ob:1,msg:'Сървърът не прие промените.'});
+  };
+  let rdy=null,again=null;
+  const start=()=>rdy||(rdy=(async()=>{
+    const F=sdk?await sdk:Object.assign({},...await Promise.all(['app','auth','firestore'].map(x=>import(U+x+'.js'))));
+    const app=F.initializeApp(cfg.fb,cfg.ime),auth=F.getAuth(app),db=F.getFirestore(app);auth.languageCode='bg';await auth.authStateReady();
+    return {F,auth,db,rec:F.collection(db,'bazi',cfg.baza,'zapisi'),log:F.collection(db,'bazi',cfg.baza,'dnevnik')};
+  })().catch(()=>{rdy=null;throw err('offline',{ob:1});}));
+  const zip=async(b,S)=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new S('gzip'))).arrayBuffer());
+  const pack=async s=>{const z=await zip(s,CompressionStream);if(z.length>1e6)throw err('big',{ob:1,msg:'Файлът е твърде голям за общата база.'});return z;};
+  const read=async x=>{const r=x.data(),t=r.t.toMillis();return {id:x.id,c:r.c,d:r.d||{},o:r.o||0,v:r.v,t,at:t,by:r.by,name:r.name,del:!!r.del,ttl:r.ttl||'',...(r.j&&!r.del?{j:new TextDecoder().decode(await zip(r.j.toUint8Array(),DecompressionStream))}:{})};};
+  const get=async f=>{const s=await start();try{return (await s.F.getDocsFromServer(f(s))).docs;}catch(e){throw bad(e);}};
+  const lim=p=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(err('offline',{ob:1})),45e3))]);
+  const me=s=>{const u=s.auth.currentUser;return u&&{email:u.email,name:u.displayName||u.email};};
+  start().catch(()=>{}); // зарежда се отрано: иначе прозорецът на Google излиза късно и браузърът го спира
+  return {
+    async signIn(who){
+      const s=await start(),{F,auth}=s,p=new F.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account',...(who?{login_hint:who}:{})});
+      try{await F.signInWithPopup(auth,p);}
+      catch(e){
+        const c=String(e.code||'');if(/popup-closed|cancelled-popup|user-cancelled/.test(c))return null;
+        if(/popup-blocked/.test(c))throw new Error('браузърът спря прозореца на Google. Разреши изскачащите прозорци за тази страница и опитай пак.');
+        if(/unauthorized-domain/.test(c))throw new Error('този адрес не е разрешен в настройките на Firebase.');
+        throw /network/.test(c)?err('offline',{ob:1}):e;
+      }
+      const u=me(s);
+      try{await F.getDocsFromServer(F.query(s.rec,F.limit(1)));}catch(e){const b=bad(e);await F.signOut(auth).catch(()=>{});throw b.code==='denied'?err('denied',{ob:1,email:u.email}):b;}
+      return u;
+    },
+    async who(){return me(await start())||null;}, // кой вече е влязъл: входът е общ за двете програми
+    signOut(){start().then(s=>s.F.signOut(s.auth)).catch(()=>{});},
+    async load(){return Promise.all((await get(s=>s.F.query(s.rec,s.F.where('del','==',false)))).map(read));},
+    listen(since,got,state){
+      let stop=null,dead=false,fresh=false,on=null,q=Promise.resolve(),tm=0;
+      const st=(v,why)=>{if(dead)return;if(v===on&&!why)return;on=v;state(v,why);};
+      const later=ms=>{clearTimeout(tm);if(!dead)tm=setTimeout(go,ms);};
+      async function go(){
+        let s;try{s=await start();}catch(e){st(false);return later(8000);}
+        if(dead)return;if(!s.auth.currentUser)return st(false,'login');
+        const {F}=s;fresh=false;
+        stop=F.onSnapshot(F.query(s.rec,F.where('t','>',F.Timestamp.fromMillis(Math.max(0,since-OVER)))),{includeMetadataChanges:true},x=>{
+          const L=x.docChanges().map(c=>c.type!=='removed'&&!(c.doc.metadata&&c.doc.metadata.hasPendingWrites)?c.doc:null).filter(Boolean),ok=!x.metadata.fromCache;
+          // само потвърденото от сървъра (без hasPendingWrites); нечетим запис не спира другите
+          // едно по едно, в реда на пристигане; „има интернет“ се казва след полученото, за да не се праща нещо, което вече е там
+          q=q.then(async()=>{const l=(await Promise.all(L.map(d=>read(d).catch(e=>{console.warn('Нечетим запис',d.id,e.message);return null;})))).filter(Boolean);if(dead)return;if(l.length){since=Math.max(since,...l.map(r=>r.t));got(l);}fresh=ok;st(ok);}).catch(()=>{});
+        },e=>{stop=null;const b=bad(e);if(b.code==='denied')return st(false,s.auth.currentUser?'denied':'login');st(false);later(5000);});
+      }
+      const net=()=>setTimeout(()=>{if(!dead&&fresh)st(true);},2000),off=()=>st(false);
+      again=()=>{on=false;setTimeout(()=>{if(!dead&&fresh&&navigator.onLine)st(true);},3000);}; // изпращането не е минало, а връзката е жива: опитай пак
+      addEventListener('online',net);addEventListener('offline',off);go();
+      return ()=>{dead=true;clearTimeout(tm);if(stop)stop();removeEventListener('online',net);removeEventListener('offline',off);};
+    },
+    async commit(ops,logs){ // logs: редове за „Промени“ вместо по един на запис
+      try{
+        const s=await start(),{F}=s,u=me(s);if(!u)throw err('denied',{ob:1});const by=u.email,name=u.name;
+        const J=await Promise.all(ops.map(o=>o.j?pack(o.j):null));
+        // транзакция: влиза цялата или никак, а без интернет отказва веднага, вместо да се трупа тихо
+        await lim(F.runTransaction(s.db,async tx=>{ops.forEach((o,i)=>{
+          const del=o.t==='del',t=F.serverTimestamp();
+          tx.set(F.doc(s.rec,o.id),{c:o.c,del,by,name,t,v:F.increment(1),...(del?{}:{d:o.d}),...(o.o?{o:o.o}:{}),...(o.ttl?{ttl:o.ttl}:{}),...(J[i]?{j:F.Bytes.fromUint8Array(J[i])}:{})},{merge:true});
+          if(!logs)tx.set(F.doc(s.log),{rid:o.id,c:o.c,t:o.t,d:o.d,was:o.was||{},ttl:o.ttl||'',by,name,at:t});
+        });if(logs)logs.forEach(h=>tx.set(F.doc(s.log),{rid:'',c:h.c,t:h.t,d:h.d||{},was:{},ttl:h.ttl||'',by,name,at:F.serverTimestamp()}));}));
+        return {at:Date.now(),v:{}};
+      }catch(e){const b=bad(e);if(b.code==='offline'&&again)again();throw b;}
+    },
+    async feed(f){
+      if(f==='del')return (await get(s=>s.F.query(s.rec,s.F.where('del','==',true),s.F.where('c','==',cfg.del||'f')))).map(x=>{const r=x.data();return {rid:x.id,c:r.c,t:'del',d:{},was:r.d,ttl:r.ttl,by:r.by,name:r.name,at:r.t.toMillis()};}).sort((a,b)=>b.at-a.at);
+      return (await get(s=>s.F.query(s.log,s.F.orderBy('at','desc'),s.F.limit(60)))).map(hist);
+    },
+    async history(id){return (await get(s=>s.F.query(s.log,s.F.where('rid','==',id)))).map(hist).sort((a,b)=>b.at-a.at);}
+  };
+  function hist(x){const r=x.data();return {...r,at:r.at.toMillis()};}
+};
+window.OBSHTA=obFirebase({fb:{"apiKey":"AIzaSyATxVKF55FbYXzTwMDEl9HxOUbsTYkPoXY","authDomain":"spravki-a1678.firebaseapp.com","projectId":"spravki-a1678","storageBucket":"spravki-a1678.firebasestorage.app","messagingSenderId":"663654829459","appId":"1:663654829459:web:7a802f3a2e14d90366ac66"},baza:'razpl',del:'d',pripokri:60000});window.OBSHTA_NAP=obFirebase({fb:{"apiKey":"AIzaSyATxVKF55FbYXzTwMDEl9HxOUbsTYkPoXY","authDomain":"spravki-a1678.firebaseapp.com","projectId":"spravki-a1678","storageBucket":"spravki-a1678.firebasestorage.app","messagingSenderId":"663654829459","appId":"1:663654829459:web:7a802f3a2e14d90366ac66"},baza:'firma',pripokri:60000});
+</script>
 <script id="engine">
 // ═══════════════════════════════════════════════════════════════════
 //  ДВИГАТЕЛ: разчитане на файлове, партньори, засичане. Не пипа екрана.
@@ -605,8 +705,8 @@ function codTable(rows){
   return null;
 }
 function addCod(st,list,imp){
-  st.cod=st.cod||[];const M=new Map(st.cod.map(x=>[x.c+'|'+x.no,x])),to=[];let add=0,upd=0,dup=0;
-  for(const x of list){const k=x.c+'|'+x.no,e=M.get(k);if(!e){const n={id:uid('n'),imp,...x};st.cod.push(n);M.set(k,n);to.push(n);add++;continue;}
+  st.cod=st.cod||[];const M=new Map(st.cod.map(x=>[x.c+'|'+x.no,x])),to=[],ids=idsOf(st.cod);let add=0,upd=0,dup=0;
+  for(const x of list){const k=x.c+'|'+x.no,e=M.get(k);if(!e){const n={id:nid('n',k,ids),imp,...x};st.cod.push(n);M.set(k,n);to.push(n);add++;continue;}
     let ch=false;for(const f of ['to','co','sum','made','got','date','inv','stt'])if(x[f]&&e[f]!==x[f]){e[f]=x[f];ch=true;}to.push(e);ch?upd++:dup++;}
   return {add,upd,dup,to};
 }
@@ -645,15 +745,19 @@ function diaryTxt(t,fname){
 }
 
 // ── Добавяне без повторения ──
-let seq=0;const uid=p=>p+Date.now().toString(36)+(seq++).toString(36);
+let seq=0;const uid=p=>p+Date.now().toString(36)+(seq++).toString(36)+Math.random().toString(36).slice(2,5);
+// При обща база номерът на записа идва от самите данни: ако двама качат един и същ файл, записът е един, а не два
+let mk=null;const idBy=f=>{mk=f;};
+function nid(p,k,used){if(!mk)return uid(p);const b=p+'_'+mk(k);let i=1,id=b;while(used.has(id))id=b+'_'+(++i);used.add(id);return id;}
+const idsOf=l=>mk?new Set(l.map(x=>x.id)):null;
 function addMoves(st,list,imp){
   const key=m=>m.ref?m.acc+'#'+m.ref:[m.acc,m.date,m.amt,m.iban||nameKey(m.name)].join('|');
   const have=new Map(),to=[];st.moves.forEach(m=>{const k=key(m);if(!have.has(k))have.set(k,[]);have.get(k).push(m);});
-  let add=0,dup=0;for(const m of list){const k=key(m),q=have.get(k);if(q&&q.length){to.push(q.shift());dup++;continue;}const n={id:uid('m'),imp,...m};st.moves.push(n);to.push(n);add++;}
+  const ids=idsOf(st.moves);let add=0,dup=0;for(const m of list){const k=key(m),q=have.get(k);if(q&&q.length){to.push(q.shift());dup++;continue;}const n={id:nid('m',k,ids),imp,...m};st.moves.push(n);to.push(n);add++;}
   return {add,dup,to};
 }
 function addDocs(st,list,imp){
-  let add=0,dup=0,upd=0;const diff=[],to=[],fix=[];const used=new Set();
+  let add=0,dup=0,upd=0;const diff=[],to=[],fix=[];const used=new Set(),ids=idsOf(st.docs);
   const pk=d=>vinKey(d.vin)||nameKey(d.name),credit=d=>d.total<0?'-':'+';
   const same=(a,b)=>{const va=vinKey(a.vin),vb=vinKey(b.vin);return va&&vb?va===vb:nameKey(a.name)===nameKey(b.name);};
   const byN=new Map(),byT=new Map();const push=(M,k,d)=>{let a=M.get(k);if(!a)M.set(k,a=[]);a.push(d);};
@@ -667,10 +771,10 @@ function addDocs(st,list,imp){
       if(d.objs&&Math.abs(ex.total-d.total)>2&&d.objs.some(o=>Math.abs(o[1]-ex.total)<=2)){const was=ex.total;fix.push({ex,was});ex.net=d.net;ex.vat=d.vat;ex.total=d.total;ex.obj=d.obj;ex.objs=d.objs;if(d.lv)ex.lv=d.lv;(st.sett||[]).forEach(s=>{if(!s.mv)s.items.forEach(i=>{if(i.doc===ex.id&&Math.abs(i.amt)===Math.abs(was))i.amt=Math.sign(i.amt)*Math.abs(d.total);});});ch=true;}
       if(Math.abs(ex.total-d.total)>2)diff.push({ex,d});ch?upd++:dup++;continue;}
     if(ex){dup++;continue;}
-    const n={id:uid('d'),imp,...d};st.docs.push(n);to.push(n);used.add(n);if(digits(n.num))push(byN,nk(n),n);add++;}
+    const n={id:nid('d',[d.dir,digits(d.num)||d.num,pk(d),d.type,d.date,d.total].join('|'),ids),imp,...d};st.docs.push(n);to.push(n);used.add(n);if(digits(n.num))push(byN,nk(n),n);add++;}
   return {add,dup,upd,diff,to,fix};
 }
-return {num,cents,iso,dayN,dayAdd,fold,toks,nameKey,sim,vinKey,isIban,ibanOf,digits,numScore,parseReason,CATS,category,isCard,run,suggest,parseCsv,clean,mapHeader,findTable,detectTable,docsFromTable,docType,payWay,mkDoc,farVat,dropVat,twinDoc,paysera,bankTable,dskXml,diaryTxt,codTable,addCod,addMoves,addDocs,uid,toEur,compact};
+return {num,cents,iso,dayN,dayAdd,fold,toks,nameKey,sim,vinKey,isIban,ibanOf,digits,numScore,parseReason,CATS,category,isCard,run,suggest,parseCsv,clean,mapHeader,findTable,detectTable,docsFromTable,docType,payWay,mkDoc,farVat,dropVat,twinDoc,paysera,bankTable,dskXml,diaryTxt,codTable,addCod,addMoves,addDocs,uid,idBy,toEur,compact};
 })();
 </script>
 <script>
@@ -691,7 +795,7 @@ const WAY={bank:'по банка',cash:'в брой',card:'с карта',cod:'�
 
 const DEF=()=>({v:1,far:1,docs:[],moves:[],cod:[],sett:[],rejects:{},prefs:[],merges:[],nots:[],napSkip:[],napSent:{},rules:[],imports:[],backupAt:'',set:{own:[],ownIbans:[],tol:5,diff:100,termOut:14,termIn:14,cashLimit:511292,firm:''}});
 let st=DEF(),A={P:new Map(),auto:[],byId:new Map(),mvId:new Map(),codMv:new Map(),codDoc:new Map()};
-const DK=['id','imp','dir','num','date','name','vin','type','net','vat','total','due0','pay','payDate','note','nap','napV','napOwn','old','ref','obj','objs','lv'],MK=['id','imp','acc','date','amt','name','iban','reason','ref','cat0'];
+const DK=['id','imp','dir','num','date','name','vin','type','net','vat','total','due0','pay','payDate','note','nap','napV','napOwn','napT','old','ref','obj','objs','lv'],MK=['id','imp','acc','date','amt','name','iban','reason','ref','cat0'];
 const pick=(o,k)=>{const r={};for(const x of k)if(o[x]!==undefined&&o[x]!=='')r[x]=o[x];return r;};
 const dump=()=>({...st,docs:st.docs.map(d=>pick(d,DK)),moves:st.moves.map(m=>pick(m,MK)),sett:st.sett.map(s=>({...s,items:s.items.map(i=>({...i}))}))});
 let farN=0;
@@ -700,21 +804,23 @@ function farFix(s){if(s.far)return;s.far=1;const M=new Map();s.docs.forEach(d=>{
 function hydrate(o){const d=DEF();const s={...d,...o,far:o.far,set:{...d.set,...(o.set||{})}};s.docs=s.docs.map(x=>({num:'',vin:'',name:'',due0:'',pay:'',payDate:'',note:'',type:'Фактура',...x}));s.moves=s.moves.map(x=>({name:'',iban:'',reason:'',ref:'',cat0:'',...x}));farFix(s);return s;}
 
 // ── Запис: IndexedDB в този браузър ──
+const DBN=window.RAZPL_DB||'razplashtania'; // друго име само при проба
 const DB={
-  open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open('razplashtania',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));},
+  open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open(DBN,1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));},
   async get(k){const d=await this.open();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});},
   async set(k,v){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);});}
 };
 let saveT=0,saveState='',bc=null;const tabId=Math.random().toString(36).slice(2);
-try{bc=new BroadcastChannel('razplashtania');bc.onmessage=async e=>{if(e.data===tabId)return;const o=await DB.get('state');if(o){st=hydrate(o);recalc();if(!$('dialog[open]'))render();}};}catch(e){}
-function save(){clearTimeout(saveT);saveState='Записвам…';drawSaved();saveT=setTimeout(async()=>{try{await DB.set('state',dump());const d=new Date();saveState='Записано в '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');bc&&bc.postMessage(tabId);}catch(e){saveState='⚠ Не се записва! Свали архив от „Настройки“.';toast('Браузърът не позволи записа: '+(e&&e.message||e)+'. Свали архив от „Настройки“, за да не загубиш данните.');}drawSaved();},150);}
-const drawSaved=()=>{const e=$('#saved');if(e)e.textContent=saveState;};
+try{bc=new BroadcastChannel(DBN);bc.onmessage=async e=>{if(e.data===tabId||OB)return;const o=await DB.get('state');if(o){st=hydrate(o);recalc();if(!$('dialog[open]'))render();}};}catch(e){}
+function save(){if(OB&&!obLive())return;clearTimeout(saveT);saveState='Записвам…';drawSaved();obSoon(250);saveT=setTimeout(async()=>{saveT=0;try{await (OB?obStore():DB.set('state',dump()));const d=new Date();saveState='Записано в '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');bc&&!OB&&bc.postMessage(tabId);}catch(e){saveState='⚠ Не се записва! Свали архив от „Настройки“.';toast('Браузърът не позволи записа: '+(e&&e.message||e)+'. Свали архив от „Настройки“, за да не загубиш данните.');}drawSaved();},150);}
+const drawSaved=()=>{const e=$('#saved');if(e){if(OB)obStat();else e.textContent=saveState;}};
 
 // ── Промяна с възможност за връщане ──
 let undo=[];
-function commit(msg,fn){const snap=JSON.stringify(dump());const r=fn();if(r===false)return false;undo.push(snap);if(undo.length>8)undo.shift();st.dirty=1;recalc();save();render();if(msg)toast(typeof r==='string'?r:msg,true);return true;}
-function doUndo(){const s=undo.pop();if(!s)return;st=hydrate(JSON.parse(s));recalc();save();render();toast('Върнато.');napSeen='';napLater();}
-function recalc(){st.sett=st.sett.filter(s=>s.items.length);A=E.run(st);}
+// При обща база се помнят само промените: „Върни“ не бива да връща и направеното междувременно от друг
+function commit(msg,fn){const live=obLive(),was=live?obRead():null,snap=live?null:JSON.stringify(dump());const r=fn();if(r===false)return false;st.dirty=1;recalc();const ch=live?obChg(was,obRead()):snap;if(ch.length){undo.push(ch);if(undo.length>8)undo.shift();if(live)obNote(typeof r==='string'?r:msg,ch);}save();render();if(msg)toast(typeof r==='string'?r:msg,ch.length>0);return true;}
+function doUndo(){const s=undo.pop();if(!s)return;if(typeof s==='string')st=hydrate(JSON.parse(s));else obUndo(s);recalc();save();render();toast('Върнато.');napSeen='';napLater();}
+function recalc(){const D=new Set(st.docs.map(d=>d.id));st.sett=st.sett.filter(s=>(s.items=s.items.filter(i=>D.has(i.doc))).length);A=E.run(st);}
 let toastT=0;function toast(t,u){$('#toast')?.remove();const d=document.createElement('div');d.id='toast';d.className='toast';d.setAttribute('role','status');d.innerHTML='<span>'+esc(t)+'</span>'+(u&&undo.length?'<button data-a="undo">Върни</button>':'');document.body.append(d);clearTimeout(toastT);toastT=setTimeout(()=>d.remove(),u?9000:5000);}
 
 // ── Смятания за показване ──
@@ -793,20 +899,39 @@ const hasX=()=>{if(window.XLSX)return true;toast('Модулът за Excel ощ
 // ═══════════════════════════════════════════════════════════════════
 let view='home',V={inv:{},bank:{},par:{},rep:{}};
 const NAV=[['home','Табло'],['files','Качване'],0,['out','Издадени фактури'],['in','Получени фактури'],['bank','Банка'],['cash','В брой'],['partners','Партньори'],['reports','Справки'],0,['settings','Настройки']];
-function go(v,opt){view=v;if(opt)Object.assign(V,opt);closeDlg();render();scrollTo(0,0);try{history.replaceState(null,'','#'+v);}catch(e){}}
+// ── Назад ──
+// Всяка страница влиза в историята на браузъра с филтрите и мястото си. „Назад“ в програмата, бутонът на браузъра и Alt+← правят едно и също.
+let bkN=0,bkFrom='',bkT=0,bkSkip=false;
+try{history.scrollRestoration='manual';}catch(e){} // мястото на страницата си го връщаме сами
+const bkKey=()=>view+'|'+(view==='partner'?V.pid:view==='reports'?V.rep.id||'':'');
+const bkName=()=>view==='prom'?'Промени':view==='partner'?(curP()||{}).name||'Партньор':view==='reports'&&V.rep.id?(repBy(V.rep.id)||{}).t||'Справки':(NAV.find(n=>n&&n[0]===view)||['','Табло'])[1];
+const bkPut=(push)=>{clearTimeout(bkT);try{history[push?'pushState':'replaceState']({raz:1,n:bkN,from:bkFrom,view,V:JSON.parse(JSON.stringify(V)),y:push?0:Math.round(scrollY)},'','#'+view);}catch(e){}};
+const bkSoon=()=>{clearTimeout(bkT);bkT=setTimeout(()=>bkPut(),300);};
+function go(v,opt){
+  bkPut();const k=bkKey(),nm=bkName();view=v;if(opt)Object.assign(V,opt);closeDlg();
+  const nw=bkKey()!==k;if(nw){bkN++;bkFrom=nm;}render();scrollTo(0,0);bkPut(nw);
+}
+function bkTake(s){bkN=s.n||0;bkFrom=s.from||'';view=s.view;V={inv:{},bank:{},par:{},rep:{},...s.V};}
+addEventListener('popstate',e=>{
+  if(bkSkip){bkSkip=false;return;}const s=e.state;
+  if($('dialog[open]')&&s&&s.raz){const f=s.n<bkN;closeDlg();if(f){bkSkip=true;history.forward();return;}} // отворен прозорец: първо се затваря той
+  if(s&&s.raz)bkTake(s);else{const h=location.hash.slice(1);if(!NAV.some(n=>n&&n[0]===h))return;view=h;bkPut();}
+  sel.clear();render();scrollTo(0,s&&s.y||0);
+});
+['click','change','scroll'].forEach(t=>addEventListener(t,bkSoon,{passive:true}));
 function navHtml(){
   const c={out:openDocs('out').filter(d=>d.total).length,in:openDocs('in').filter(d=>d.total).length,bank:toReview().length,cash:guessCash().length};
-  return '<div class="brand">Разплащания<small>'+esc(st.set.firm||'фактури и банка')+'</small></div>'+NAV.map(n=>!n?'<div class="nav-sep"></div>':'<button class="nav'+(view===n[0]||view==='partner'&&n[0]==='partners'?' on':'')+'" data-a="go" data-v="'+n[0]+'">'+n[1]+(c[n[0]]?'<b>'+c[n[0]]+'</b>':'')+'</button>').join('')+'<div class="nav-sep"></div><a class="nav" href="'+NAP_URL+'" target="_blank" rel="noopener">НАП Справка ↗</a><button class="nav arh" data-a="backup">Архив след работа'+(st.dirty?'<i title="Има промени след последния архив"></i>':'')+'</button><div class="saved" id="saved">'+esc(saveState)+'</div>';
+  return '<div class="brand">Разплащания<small>'+esc(st.set.firm||'фактури и банка')+'</small></div>'+NAV.map(n=>!n?'<div class="nav-sep"></div>':'<button class="nav'+(view===n[0]||view==='partner'&&n[0]==='partners'?' on':'')+'" data-a="go" data-v="'+n[0]+'">'+n[1]+(c[n[0]]?'<b>'+c[n[0]]+'</b>':'')+'</button>').join('')+'<div class="nav-sep"></div><a class="nav" href="'+NAP_URL+'" target="_blank" rel="noopener">НАП Справка ↗</a>'+(obLive()?'<button class="nav'+(view==='prom'?' on':'')+'" data-a="go" data-v="prom">Промени</button>':'')+'<button class="nav arh" data-a="backup">Архив след работа'+(st.dirty?'<i title="Има промени след последния архив"></i>':'')+'</button><div class="saved" id="saved">'+(OB?obBox():esc(saveState))+'</div>';
 }
 function render(){
   const sd=$('#side');sd.innerHTML=navHtml();if(sd.scrollWidth>sd.clientWidth+4){const n=$('.nav.on',sd);if(n)sd.scrollLeft=n.offsetLeft-90;}
-  const f={home:vHome,files:vFiles,out:()=>vInv('out'),in:()=>vInv('in'),bank:vBank,cash:vCash,partners:vPartners,partner:vPartner,reports:vReports,settings:vSettings}[view]||vHome;
+  const f={home:vHome,files:vFiles,out:()=>vInv('out'),in:()=>vInv('in'),bank:vBank,cash:vCash,partners:vPartners,partner:vPartner,reports:vReports,settings:vSettings,prom:vProm}[view]||vHome;
   const a=document.activeElement,fid=a&&a.id&&/^q-/.test(a.id)?a.id:'',pos=fid?a.selectionStart:0;
   $('#main').innerHTML=f();
   if(fid&&$('#'+fid)){const e=$('#'+fid);e.focus();try{e.setSelectionRange(pos,pos);}catch(x){}}
   updBulk();
 }
-const head=(t,p,r)=>'<div class="head"><h1>'+t+'</h1>'+(r?'<div class="r">'+r+'</div>':'')+(p?'<p>'+p+'</p>':'')+'</div>';
+const head=(t,p,r)=>'<div class="head">'+(bkN?'<button class="btn back noprint" data-a="back" title="Към „'+esc(bkFrom)+'“">← Назад</button>':'')+'<h1>'+t+'</h1>'+(r?'<div class="r">'+r+'</div>':'')+(p?'<p>'+p+'</p>':'')+'</div>';
 const toReview=()=>st.moves.filter(m=>m.st==='open'||m.st==='part'||m.st==='check');
 
 // покритие по месеци: за кои месеци има данни
@@ -878,7 +1003,7 @@ function vHome(){
   const tw=twins();if(tw.length)add('?','i',pl(tw.length,'име прилича','имена приличат')+' на вече познат партньор','Например '+esc(tw[0].a.name)+' и '+esc(tw[0].b.name)+'. Ако са едно и също, плащанията ще се свържат с фактурите.','<button class="btn s" data-a="go" data-v="partners">Провери ги</button>');
   if(dup.length)add('!','b',pl(dup.length,'възможно двойно плащане','възможни двойни плащания'),'Същият номер и сума са платени повторно.','<button class="btn s" data-a="report" data-id="dup">Виж</button>');
   if(napInfo.gone.length)add('!','w',pl(napInfo.gone.length,'фактура вече я няма','фактури вече ги няма')+' в НАП Справка','Реши дали да се махнат и тук.','<button class="btn s" data-a="go" data-v="files">Виж</button>');
-  if(st.dirty||!st.backupAt)add('i','i',st.backupAt?'Има промени след последния архив от '+fd(st.backupAt):'Още няма свален архив','Данните стоят само в този браузър. Свали архив, когато приключиш работа.','<button class="btn s" data-a="backup">Архив след работа</button>');
+  if(st.dirty||!st.backupAt)add('i','i',st.backupAt?'Има промени след последния архив от '+fd(st.backupAt):'Още няма свален архив',obLive()?'Данните са в общата база. Архивът е допълнително копие при теб.':'Данните стоят само в този браузър. Свали архив, когато приключиш работа.','<button class="btn s" data-a="backup">Архив след работа</button>');
   const done=st.docs.filter(d=>d.st==='paid'&&d.total).length;
   return head('Табло','','<button class="btn p" data-a="go" data-v="files">Качи файлове</button>')+firmCard()
     +'<div class="g4">'+tile('Имат да ни плащат',fm(sum(openDocs('out'),leftOf))+' €',pl(ro.length,'неплатена фактура','неплатени фактури')+kn('out'),'data-a="invf" data-dir="out" data-f="open"','in')
@@ -988,13 +1113,13 @@ function vPartner(){
 // ── Настройки ──
 function vSettings(){const s=st.set;const F=(k,t,v,h)=>'<label>'+t+'<input type="text" value="'+esc(v)+'" data-c="set" data-k="'+k+'">'+(h?'<span>'+h+'</span>':'')+'</label>';
   return head('Настройки')
-   +'<div class="card"><h2>Архив</h2><p>Всичко стои само в този браузър, на този компютър. Свалей архив, когато приключиш работа. В него са двете програми, „Разплащания“ и НАП Справка. На друг компютър го върни оттук и избери „Събери“.</p><div class="tools" style="margin:12px 0 0"><button class="btn p" data-a="backup">Архив след работа</button><label class="btn" style="position:relative">Върни от архив<input type="file" accept=".json" data-c="restore" style="position:absolute;inset:0;opacity:0;width:100%"></label><span class="mut">'+(st.backupAt?'Последен архив: '+fd(st.backupAt):'Още няма свален архив')+'</span></div></div>'
+   +'<div class="card"><h2>Архив</h2><p>'+(obLive()?'Данните са в общата база и се виждат от всички компютри. Архивът е допълнително копие при теб. В него са двете програми, „Разплащания“ и НАП Справка. Върнатият архив само добавя липсващото и не трие нищо.':'Всичко стои само в този браузър, на този компютър. Свалей архив, когато приключиш работа. В него са двете програми, „Разплащания“ и НАП Справка. На друг компютър го върни оттук и избери „Събери“.')+'</p><div class="tools" style="margin:12px 0 0"><button class="btn p" data-a="backup">Архив след работа</button><label class="btn" style="position:relative">Върни от архив<input type="file" accept=".json" data-c="restore" style="position:absolute;inset:0;opacity:0;width:100%"></label><span class="mut">'+(st.backupAt?'Последен архив: '+fd(st.backupAt):'Още няма свален архив')+'</span></div></div>'
    +'<div class="card"><h2>Фирма и срокове</h2><div class="form" style="margin-top:10px">'+F('firm','Име на фирмата',s.firm)+'<label class="w2">Как се изписва фирмата в банката (със запетая)<input type="text" value="'+esc(s.own.join(', '))+'" data-c="set" data-k="own"><span>По това се познават преводите между собствени сметки.</span></label>'
    +F('termOut','Срок за плащане от клиенти, дни',s.termOut,'Ако във фактурата няма падеж.')+F('termIn','Наш срок към доставчици, дни',s.termIn)+F('cashLimit','Праг за плащане в брой, €',fm(s.cashLimit),'10 000 лв. = 5 112,92 €. От 01.01.2027 г. е 5 113 €.')
    +F('diff','Допустима разлика при съвпаднал номер, €',fm(s.diff),'До толкова фактурата се смята за платена (най-много 2% от сумата).')+'</div></div>'
    +'<div class="card"><h2>Запомнени правила за движения без фактура</h2><div style="margin-top:10px">'+tbl('rules',[{k:'n',t:'Когато',h:r=>(r.name?'от/към '+esc(r.name):'')+(r.text?'основанието съдържа „'+esc(r.text)+'“':'')+(r.sign?(r.sign>0?', влезли':', излезли'):'')},{k:'c',t:'Вид',h:r=>esc(E.CATS[r.cat]||'')},{k:'x',t:'',h:r=>'<button class="btn s d" data-a="delrule" data-i="'+st.rules.indexOf(r)+'">Махни</button>'}],st.rules,{fixed:1,empty:'Още няма. Появяват се, когато в „Банка“ посочиш вид и отбележиш „Винаги“.'})+'</div></div>'
    +(st.merges.length?'<div class="card"><h2>Свързани на ръка имена</h2><div style="margin-top:10px">'+tbl('mrg',[{k:'a',t:'Това',h:r=>esc(r[2]||r[0])},{k:'b',t:'е същото като',h:r=>esc(r[3]||r[1])},{k:'x',t:'',h:r=>'<button class="btn s d" data-a="delmerge" data-i="'+st.merges.indexOf(r)+'">Раздели</button>'}],st.merges,{fixed:1})+'</div></div>':'')
-   +'<div class="card"><h2>Изчистване</h2><p>Премахва всички фактури, движения и запомнени неща в „Разплащания“. НАП Справка не се пипа и въведеното там ще влезе отново. Преди това се сваля архив без парола.</p><p style="margin-top:12px"><button class="btn d" data-a="wipe">Изчисти всичко</button></p></div>';
+   +(obLive()?'<div class="card"><h2>Излез от този компютър</h2><p>Маха фактурите и движенията от този браузър. В общата база остават и другите компютри не се променят. Излиза се и от НАП Справка, защото входът е общ.</p><p style="margin-top:12px"><button class="btn d" data-a="obout">Излез</button></p></div>':'<div class="card"><h2>Изчистване</h2><p>Премахва всички фактури, движения и запомнени неща в „Разплащания“. НАП Справка не се пипа и въведеното там ще влезе отново. Преди това се сваля архив без парола.</p><p style="margin-top:12px"><button class="btn d" data-a="wipe">Изчисти всичко</button></p></div>');
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -1088,7 +1213,7 @@ const NAP_URL=/\/razplashtania\//.test(location.pathname)?'../':'https://nikipan
 const NAP_DATA=[NAPK,NAPA,'nap_file_meta_v1','nap_acct_v1','nap_acct_meta_v1','reports_sales_v1','partner_dir_v1','ocr_staging'];
 const lsRaw=k=>{try{return localStorage.getItem(k)||'';}catch(e){return '';}};
 const lsJson=(k,d)=>{try{const v=JSON.parse(lsRaw(k)||'null');return v??d;}catch(e){return d;}};
-const napList=k=>{const a=lsJson(k,[]);return Array.isArray(a)?a.filter(r=>r&&(r.docnum||r.name||r.vin)):[];};
+const napList=k=>{const a=napFrom()?(k===NAPK?napRows():(ob.nap&&ob.nap.f)||[]):lsJson(k,[]);return Array.isArray(a)?a.filter(r=>r&&(r.docnum||r.name||r.vin)):[];};
 const napKey=d=>(E.vinKey(d.vin)||E.nameKey(d.name))+'|'+E.digits(d.num)+(d.type==='КИ'?'|-':'');
 // Ред от НАП Справка → документ. Протоколите не са дълг към доставчик, затова не се вземат.
 // Ред с вид „Митническа декларация“ е фактура от доставчик извън ЕС: дължи се основата, данъкът се плаща на митницата.
@@ -1105,22 +1230,22 @@ function napDoc(r){
 const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36);};
 const napSig=d=>hash([d.num,d.date,d.name,d.vin,d.type,d.net,d.vat,d.total,d.pay,d.payDate,d.note].join('~'));
 let napSeen='',napInfo={n:0,part:[],skip:0,noVat:0,vd:[],gone:[],diff:[],twin:[]};
-function napRead(){const out=new Map(),I=[],twin=[];let skip=0,noVat=0;const part=[],R=napList(NAPK);R.forEach(r=>{const x=napDoc(r);if(x.no==='part')part.push([r.docnum||'без номер',r.name||'']);else if(x.no)skip++;else{noVat+=x.noVat;const k=napKey(x.d);if(!out.has(k)){out.set(k,x.d);if(x.imp)I.push(k);}}});
+function napRead(){const out=new Map(),I=[],twin=[];let skip=0,noVat=0;const part=[],R=napList(NAPK),T=new Map();R.forEach(r=>{const x=napDoc(r);if(x.no==='part')part.push([r.docnum||'без номер',r.name||'']);else if(x.no)skip++;else{noVat+=x.noVat;const k=napKey(x.d);if(!out.has(k)){out.set(k,x.d);if(r._t)T.set(k,r._t);if(x.imp)I.push(k);}}});
   // една доставка, записана два пъти: веднъж като фактура и веднъж като митническа декларация, до стотинка със същата сума
   const imp=new Set(I),both=new Set(st.napBoth||[]);I.forEach(k=>{if(both.has(k))return;const d=out.get(k);for(const [q,o] of out)if(!imp.has(q)&&o.total===d.total&&napSame(o,d)&&Math.abs(E.dayN(o.date)-E.dayN(d.date))<=120){twin.push([d,o]);out.delete(k);break;}});
-  return {M:out,part,skip,noVat,twin,n:R.length};}
+  return {M:out,T,part,skip,noVat,twin,n:R.length};}
 // Прехвърля въведеното в НАП Справка. Връща колко са новите и променените.
 function napApply(){
-  const {M,part,skip,noVat,twin,n}=napRead(),no=new Set(st.napSkip||[]);let add=0,upd=0;
+  const {M,T,part,skip,noVat,twin,n}=napRead(),no=new Set(st.napSkip||[]);let add=0,upd=0;
   const at=new Map();st.docs.forEach(d=>{if(d.nap)at.set(d.nap,d);});
   let orph=st.docs.filter(d=>d.nap&&d.napOwn&&!M.has(d.nap)),ren=0;const fresh=[],F=[];
-  const put=(x,d,k,sg)=>{if(x.napOwn){napOld(x,d.num);Object.assign(x,{num:d.num,date:d.date,name:d.name,vin:d.vin,type:d.type,net:d.net,vat:d.vat,total:d.total,pay:d.pay,payDate:d.payDate,note:d.note});}else{x.pay=d.pay;x.payDate=d.payDate;}x.nap=k;x.napV=sg;};
+  const put=(x,d,k,sg)=>{if(x.napOwn){napOld(x,d.num);Object.assign(x,{num:d.num,date:d.date,name:d.name,vin:d.vin,type:d.type,net:d.net,vat:d.vat,total:d.total,pay:d.pay,payDate:d.payDate,note:d.note});}else{x.pay=d.pay;x.payDate=d.payDate;}x.nap=k;x.napV=sg;if(T.has(k))x.napT=T.get(k);};
   M.forEach((d,k)=>{if(no.has(k))return;const sg=napSig(d),x=at.get(k);if(!x){F.push([d,k,sg]);return;}if(x.napV!==sg){put(x,d,k,sg);upd++;}});
   // поправен номер, фирма, дата или сума: същата фактура. Първо най-сигурните съвпадения, за да не се вземе чужда.
   for(const f of SAME){if(!orph.length)break;F.forEach(q=>{if(q.x)return;const L=orph.filter(o=>f(o,q[0]));if(L.length!==1||F.filter(z=>!z.x&&f(L[0],z[0])).length!==1)return;q.x=L[0];orph.splice(orph.indexOf(L[0]),1);});}
   F.forEach(q=>{if(!q.x){fresh.push(q);return;}put(q.x,q[0],q[1],q[2]);upd++;});
   if(fresh.length){const had=new Set(st.docs.map(d=>d.id));const r=E.addDocs(st,fresh.map(f=>f[0]),'nap');
-    fresh.forEach(([d,k,sg],i)=>{const x=r.to[i];if(!x)return;if(!had.has(x.id)){x.napOwn=1;add++;}else if(d.pay&&!x.pay){x.pay=d.pay;x.payDate=d.payDate;}x.nap=k;x.napV=sg;});}
+    fresh.forEach(([d,k,sg],i)=>{const x=r.to[i];if(!x)return;if(!had.has(x.id)){x.napOwn=1;add++;}else if(d.pay&&!x.pay){x.pay=d.pay;x.payDate=d.payDate;}x.nap=k;x.napV=sg;if(T.has(k))x.napT=T.get(k);});}
   // файлът от НАП, зареден в НАП Справка (Файл А): само добавя липсващите
   let fa=0,vd=[];const A1=[];napList(NAPA).forEach(r=>{const x=napDoc(r);if(x.d&&!no.has(napKey(x.d)))A1.push(x.d);});
   if(A1.length){const r=E.addDocs(st,A1,'napA');fa=r.add;vd=A1.map((a,i)=>[a,r.to[i]]);}
@@ -1156,8 +1281,8 @@ function napDedupe(){
 }
 let napT=0;
 function napSync(quiet){
-  clearTimeout(napT);if(st.set.napOff)return;
-  const raw=lsRaw(NAPK)+'\u0001'+lsRaw(NAPA);if(raw===napSeen)return;
+  clearTimeout(napT);if(st.set.napOff||OB&&!obLive()||!napReady())return;
+  const raw=napFrom()?'b'+ob.nap.since+'.'+Object.keys(ob.nap.r).length:lsRaw(NAPK)+'\u0001'+lsRaw(NAPA);if(raw===napSeen)return;
   if($('dialog[open]')){napT=setTimeout(()=>napSync(quiet),1500);return;}
   napSeen=raw;const was=napInfo.gone.length;const r=napApply();
   if(r.add||r.upd||r.fa||r.dd){st.dirty=1;recalc();save();render();
@@ -1189,7 +1314,7 @@ function napSend(){
 }
 function napCard(){
   const x=napInfo,on=!st.set.napOff,here=st.docs.filter(d=>d.nap).length,ND=on?napDates():[],wait=on&&ND.length&&!!lsRaw(NAPP);
-  return '<div class="card"><h2>НАП Справка</h2><p>'+(on?(x.n?'Въведеното в НАП Справка на този компютър влиза тук само, заедно с начина на плащане. Сега са '+here+' от '+pl(x.n,'ред','реда')+'.':'Когато въведеш получена фактура в НАП Справка на този компютър, тя се появява и тук. Сега там няма въведени.'):'Връзката е изключена. Въведеното в НАП Справка не влиза тук.')+'</p>'
+  return '<div class="card"><h2>НАП Справка</h2><p>'+(on?(x.n?'Въведеното в НАП Справка'+(napFrom()?' от всички компютри':' на този компютър')+' влиза тук само, заедно с начина на плащане. Сега са '+here+' от '+pl(x.n,'ред','реда')+'.':'Когато въведеш получена фактура в НАП Справка, тя се появява и тук. Сега там няма въведени.'):'Връзката е изключена. Въведеното в НАП Справка не влиза тук.')+'</p>'
     +(on&&x.part.length?'<p class="sub"><b>'+pl(x.part.length,'ред чака','реда чакат')+'</b> да се попълнят номер, дата, фирма и основа: '+x.part.slice(0,8).map(([a,b])=>'№ '+esc(a)+(b?' '+esc(b):'')).join('; ')+(x.part.length>8?' и още '+(x.part.length-8):'')+'.</p>':'')
     +(on&&x.noVat?'<p class="sub">При '+pl(x.noVat,'фактура','фактури')+' от чужбина ДДС не се брои за дълг, защото не се плаща на доставчика.</p>':'')
     +(on&&x.skip?'<p class="sub">'+pl(x.skip,'протокол или ред с номер на митническа декларация не се взема, защото не е','реда с протоколи или номера на митнически декларации не се вземат, защото не са')+' дълг към доставчик.</p>':'')
@@ -1209,7 +1334,7 @@ const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function pwKey(pw,salt,it){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw.normalize('NFC')),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:it},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
 async function lockTxt(t,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),it=600000;const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await pwKey(pw,salt,it),new TextEncoder().encode(t));return JSON.stringify({kind:ARH+'-zaklyuchen',v:1,at:new Date().toISOString(),it,salt:b64u(salt),iv:b64u(iv),data:b64u(c)});}
 async function openTxt(o,pw){return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(o.iv)},await pwKey(pw,ub64(o.salt),o.it),ub64(o.data)));}
-function packAll(){const nap={};NAP_DATA.forEach(k=>{const v=lsRaw(k);if(v)nap[k]=v;});return JSON.stringify({kind:ARH,v:1,at:new Date().toISOString(),state:{...dump(),dirty:0,backupAt:today()},nap});}
+function packAll(){const nap={};NAP_DATA.forEach(k=>{const v=lsRaw(k);if(v)nap[k]=v;});if(napFrom()&&ob.nap){nap[NAPK]=JSON.stringify(napRows().map(({_t,...r})=>r));if(ob.nap.f.length)nap[NAPA]=JSON.stringify(ob.nap.f);}return JSON.stringify({kind:ARH,v:1,at:new Date().toISOString(),state:{...dump(),dirty:0,backupAt:today()},nap});}
 const stamp=()=>{const d=new Date(),p=x=>String(x).padStart(2,'0');return today()+'_'+p(d.getHours())+'-'+p(d.getMinutes());};
 async function saveArchive(pw){
   napSync(true);const t=packAll();let out=t;
@@ -1219,7 +1344,7 @@ async function saveArchive(pw){
 }
 function openArchive(){
   const n=napList(NAPK).length;
-  dlg('<h2>Архив след работа</h2><p>В един файл влизат двете програми: '+pl(st.docs.length,'фактура','фактури')+' и '+pl(st.moves.length,'банково движение','банкови движения')+' оттук и '+pl(n,'ред','реда')+' от НАП Справка на този компютър.</p><form id="af" class="form" style="margin-top:14px;grid-template-columns:repeat(2,minmax(0,1fr))"><label>Парола за архива<input type="password" name="p" autocomplete="new-password"></label><label>Още веднъж<input type="password" name="q" autocomplete="new-password"></label></form><p class="sub" style="margin-top:10px">Без парола всеки, който има файла, може да го отвори. Ако забравиш паролата, архивът не може да се отвори.</p><p class="red" id="afe"></p><div class="foot"><button class="btn" data-a="close">Отказ</button><button class="btn" data-a="arhno">Свали без парола</button><button class="btn p" data-a="dsave">Заключи и свали</button></div>',1);
+  dlg('<h2>Архив след работа</h2><p>В един файл влизат двете програми: '+pl(st.docs.length,'фактура','фактури')+' и '+pl(st.moves.length,'банково движение','банкови движения')+' оттук и '+pl(n,'ред','реда')+' от НАП Справка.</p><form id="af" class="form" style="margin-top:14px;grid-template-columns:repeat(2,minmax(0,1fr))"><label>Парола за архива<input type="password" name="p" autocomplete="new-password"></label><label>Още веднъж<input type="password" name="q" autocomplete="new-password"></label></form><p class="sub" style="margin-top:10px">Без парола всеки, който има файла, може да го отвори. Ако забравиш паролата, архивът не може да се отвори.</p><p class="red" id="afe"></p><div class="foot"><button class="btn" data-a="close">Отказ</button><button class="btn" data-a="arhno">Свали без парола</button><button class="btn p" data-a="dsave">Заключи и свали</button></div>',1);
   dlgSave=async()=>{const v=Object.fromEntries(new FormData($('#af')));if(v.p.length<8){$('#afe').textContent='Паролата трябва да е поне 8 знака.';return;}if(v.p!==v.q){$('#afe').textContent='Двете пароли не са еднакви.';return;}arhDo(v.p);};
 }
 async function arhDo(pw){try{closeDlg();await saveArchive(pw);toast('Архивът е в „Изтеглени“'+(pw?', заключен с паролата':'')+'. Премести го на сигурно място.');}catch(e){toast('Архивът не се получи: '+(e.message||e));}}
@@ -1257,19 +1382,390 @@ async function napRestore(nap,over){
   return r;
 }
 // Щом фактурите от НАП Справка са в общата база, архивът не ги пипа: старите стойности щяха да отидат при всички
-const napBase=()=>{const o=lsJson('nap_obshta_v1',null);return !!(o&&o.joined);};
+const napBase=()=>{if(obLive())return true;const o=lsJson('nap_obshta_v1',null);return !!(o&&o.joined);};
 async function restoreFile(f){
   let o;try{o=JSON.parse(await f.text());}catch(e){toast('Това не е архив от тази програма.');return;}
   if(o&&o.kind===ARH+'-zaklyuchen'){const pw=await askPw();if(pw===null)return;try{o=JSON.parse(await openTxt(o,pw));}catch(e){toast('Паролата не е вярна или файлът е повреден.');return;}}
   const s=o&&o.kind===ARH?o.state:o,inBase=!!(o&&o.kind===ARH&&o.nap)&&napBase(),nap=o&&o.kind===ARH&&!inBase?o.nap:null;if(!s||!Array.isArray(s.docs)||!Array.isArray(s.moves)){toast('Това не е архив от тази програма.');return;}
   const nr=nap?((()=>{try{return JSON.parse(nap[NAPK]||'[]').length;}catch(e){return 0;}})()):0,empty=!st.docs.length&&!st.moves.length,napE=!napList(NAPK).length;
-  let how='rep';if(!(empty&&(napE||!nr))){how=await ask('Какво да направя с архива?','В архива'+(o.at?' от '+fd(E.iso(new Date(o.at)))+', '+new Date(o.at).toTimeString().slice(0,5)+' ч.,':'')+' има '+pl(s.docs.length,'фактура','фактури')+', '+pl(s.moves.length,'движение','движения')+(nap?' и '+pl(nr,'ред','реда')+' от НАП Справка':'')+'. Тук има '+pl(st.docs.length,'фактура','фактури')+' и '+pl(st.moves.length,'движение','движения')+'.<br><br><b>Събери</b> добавя липсващото и не трие нищо тук. <b>Замени</b> слага архива на мястото на данните в „Разплащания“.'+(nap?'<br><br>Ако НАП Справка е отворена, първо я затвори, за да не презапише върнатото.':''),[['mer','Събери'],['rep','Замени'],[null,'Отказ']]);if(!how)return;}
+  let how='rep';if(obLive()){if(!await ask('Да добавя ли липсващото от архива?','В архива'+(o.at?' от '+fd(E.iso(new Date(o.at))):'')+' има '+pl(s.docs.length,'фактура','фактури')+' и '+pl(s.moves.length,'движение','движения')+'. В общата база ще се добави само това, което го няма там. Нищо не се трие и не се заменя.',[[1,'Добави липсващото'],[0,'Отказ']]))return;how='mer';}else if(!(empty&&(napE||!nr))){how=await ask('Какво да направя с архива?','В архива'+(o.at?' от '+fd(E.iso(new Date(o.at)))+', '+new Date(o.at).toTimeString().slice(0,5)+' ч.,':'')+' има '+pl(s.docs.length,'фактура','фактури')+', '+pl(s.moves.length,'движение','движения')+(nap?' и '+pl(nr,'ред','реда')+' от НАП Справка':'')+'. Тук има '+pl(st.docs.length,'фактура','фактури')+' и '+pl(st.moves.length,'движение','движения')+'.<br><br><b>Събери</b> добавя липсващото и не трие нищо тук. <b>Замени</b> слага архива на мястото на данните в „Разплащания“.'+(nap?'<br><br>Ако НАП Справка е отворена, първо я затвори, за да не презапише върнатото.':''),[['mer','Събери'],['rep','Замени'],[null,'Отказ']]);if(!how)return;}
   let r=null;const ok=commit(how==='mer'?'Архивът е събран с данните тук.':'Архивът е върнат.',()=>{if(how==='mer')r=mergeState(s);else{st=hydrate(s);}results=[];sel.clear();});if(!ok)return;if(how==='rep')st.dirty=0;
   let n=null;if(nap)try{n=await napRestore(nap,how==='rep');}catch(e){toast('НАП Справка не се върна изцяло: паметта на браузъра е пълна.');}
-  const M=napRead().M;st.docs.forEach(d=>{if(d.nap&&!M.has(d.nap)){delete d.nap;delete d.napOwn;delete d.napV;}});napSeen='';napSync(true);
+  const M=obLive()?null:napRead().M;if(M)st.docs.forEach(d=>{if(d.nap&&!M.has(d.nap)){delete d.nap;delete d.napOwn;delete d.napV;}});napSeen='';napSync(true);
   results=[{c:r&&(r.conf||r.diff)?'w':'ok',h:'<b>'+(r?'Архивът е събран с данните тук.':'Архивът е върнат.')+'</b>'+(r?'<br>'+[pl(r.docs,'нова фактура','нови фактури'),pl(r.moves,'ново движение','нови движения'),pl(r.sett,'ново разнасяне','нови разнасяния')].join(', ')+'.':'')+(r&&r.diff?'<br>При '+pl(r.diff,'фактура','фактури')+' сумата в архива е друга. Оставена е тукашната.':'')+(r&&r.conf?'<br>'+pl(r.conf,'разнасяне от архива е пропуснато','разнасяния от архива са пропуснати')+', защото тук фактурата или плащането вече са разнесени.':'')+(n?'<br>НАП Справка: '+pl(n.add,'нов ред','нови реда')+(n.diff?', '+pl(n.diff,'ред се различаваше','реда се различаваха')+(how==='rep'?' и е взето от архива':' и е оставено тукашното'):'')+'. Ако е отворена, презареди я.':'')+(inBase?'<br>Фактурите на НАП Справка не са взети от архива, защото вече са в общата база.':'')}];
   save();go('files');
 }
+
+// ═══════════════════════════════════════════════════════════════════
+//  ОБЩА БАЗА: едни и същи данни на всички компютри
+// ═══════════════════════════════════════════════════════════════════
+// Работи само ако преди програмата е зададено window.OBSHTA (връзката към сървъра). Без него всичко си остава в браузъра.
+// Всеки запис (фактура, движение, разнасяне…) има номер. Помни се какво има в сървъра (ob.base); разликата с тукашното са промените за изпращане.
+// Двама сменят различни полета на един запис → остават и двете. Едно и също поле → остава последното.
+// Засичането не се изпраща: всеки компютър го смята сам от едни и същи данни и получава същото.
+const OB=window.OBSHTA||null,OBN=window.OBSHTA_NAP||null,OB_MASS=10,OB_PART=400;
+const obZero=()=>({user:null,joined:false,since:0,base:{},say:[],nap:null});
+let ob=obZero(),obOn=false,obErr='',obBusy=false,obT=0,obQ=new Map(),obQT=0,obHold=null,obStop=null,obNStop=null,obAct=0,obDown=false,obNews='',obLast=0,obSeen=0,obJ=null,obOther=false,obNT=0,obWaitAt=0;
+const obLive=()=>!!(OB&&ob.user&&ob.joined&&!obOther);
+const obWho=x=>x.by===(ob.user||{}).email?'ти':x.name||x.by;
+const obHM=t=>new Date(t).toLocaleTimeString('bg-BG',{hour:'2-digit',minute:'2-digit'});
+const obWhen=t=>(E.iso(new Date(t))===today()?'днес':fd(E.iso(new Date(t))))+' в '+obHM(t);
+// Къс и сигурен отпечатък на текст (53 бита)
+const obH=s=>{let a=0xdeadbeef,b=0x41c6ce57;s=String(s);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677);}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (4294967296*(2097151&b)+(a>>>0)).toString(36);};
+if(OB)E.idBy(obH);
+
+// ── Видове записи ──
+// a = списък в st, k = полета, J = полета, които са списъци (пазят се като текст), z = какво значи празно
+const OBK=(()=>{
+  const D=DK.slice(1),dz={num:'',vin:'',name:'',due0:'',pay:'',payDate:'',note:'',type:'Фактура'};
+  return {
+    c:{},
+    i:{a:'imports',k:['name','kind','at','per']},
+    d:{a:'docs',k:D,J:['old','objs'],z:dz},
+    m:{a:'moves',k:MK.slice(1),J:[],z:{name:'',iban:'',reason:'',ref:'',cat0:''}},
+    k:{a:'cod',k:['imp','c','no','to','co','sum','made','got','date','inv','stt','tot'],z:{to:'',co:'',made:'',got:'',date:'',inv:'',stt:''}},
+    t:{a:'sett',k:['kind','date','mv','items','conf','why'],J:['items'],z:{mv:'',items:[]}},
+    g:{a:'staged',k:[...D,'file','fx'],J:['old','objs'],z:{...dz,file:'',fx:''}},
+    p:{a:'prefs',k:['nodes','payOut','payIn','fromOut','fromIn','termOut','termIn'],J:['nodes']},
+    u:{a:'rules',k:['key','name','text','iban','sign','cat']},
+    e:{a:'merges',k:['v'],J:['v']},
+    n:{a:'nots',k:['k']},q:{a:'napSkip',k:['k']},b:{a:'napBoth',k:['k']},
+    r:{o:'rejects',k:['k']},s:{o:'napSent',k:['k','v']}
+  };
+})();
+const OB_ORD=Object.keys(OBK),OB_W='nqb',OB_SET=['own','ownIbans','tol','diff','termOut','termIn','cashLimit','firm','napOff'],OB_SJ=['own','ownIbans'];
+const obTx=v=>v===undefined||v===null||v!==v?'':v;
+function obD(c,x){ // запис → плоски полета; празното винаги е ''
+  const d={};
+  if(c==='c'){OB_SET.forEach(k=>{const v=x[k];d[k]=OB_SJ.includes(k)?(v&&v.length?JSON.stringify(v):''):obTx(v);});return d;}
+  if(c==='p'){d.nodes=JSON.stringify([...x.nodes].sort());OBK.p.k.slice(1).forEach(k=>d[k]=obTx(x.v[k]));return d;}
+  if(c==='e')return {v:JSON.stringify(x)};
+  const K=OBK[c],J=K.J||[];
+  for(const k of K.k){let v=x[k];if(J.includes(k))v=v&&v.length?JSON.stringify(k==='items'?v.map(i=>({doc:i.doc,amt:i.amt})):v):'';d[k]=obTx(v);}
+  return d;
+}
+function obPut(c,x,k,v){ // едно поле обратно в записа
+  if(c==='c'){if(v==='')x[k]=OB_SJ.includes(k)?[]:DEF().set[k]??'';else x[k]=OB_SJ.includes(k)?JSON.parse(v):v;return;}
+  if(c==='p'){if(k==='nodes')x.nodes=v?JSON.parse(v):[];else if(v==='')delete x.v[k];else x.v[k]=v;return;}
+  const K=OBK[c];if(v===''){if(K.z&&k in K.z)x[k]=k==='items'?[]:K.z[k];else delete x[k];}else x[k]=(K.J||[]).includes(k)?JSON.parse(v):v;
+}
+function obMake(c,id,d){const x={id};if(c==='p')x.v={};for(const k of OBK[c].k)obPut(c,x,k,obTx(d[k]));return x;}
+const obFull=r=>{const d=r.d||{},f={};(r.c==='c'?OB_SET:(OBK[r.c]||{k:[]}).k).forEach(k=>f[k]=obTx(d[k]));r.d=f;return r;};
+
+// ── Какво има тук ──
+function obIds(){ // номера на записите, които досега нямаха: еднакви при всички, за да не се получат два за едно и също
+  const P=new Set((st.prefs||[]).map(p=>p.id).filter(Boolean)),T=new Set(st.sett.map(s=>s.id));
+  st.prefs.forEach(p=>{if(p.id)return;let b='p_'+obH([...p.nodes].sort()[0]||''),i=b,n=1;while(P.has(i))i=b+'_'+(++n);P.add(i);p.id=i;});
+  st.sett.forEach(s=>{const id='t_'+s.mv;if(!s.mv||s.id===id||ob.base[s.id]||T.has(id))return;T.delete(s.id);s.id=id;T.add(id);}); // едно плащане = едно разнасяне
+}
+function obRead(){
+  obIds();const M=new Map();M.set('set',{c:'c',d:obD('c',st.set),x:st.set,i:0});
+  OB_ORD.forEach(c=>{const K=OBK[c];
+    if(K.o){Object.entries(st[K.o]||{}).forEach(([k,v],i)=>M.set(c+'_'+obH(k),{c,d:c==='s'?{k,v:obTx(v)}:{k},i}));return;}
+    if(!K.a)return;const L=st[K.a]=st[K.a]||[],n=L.length;
+    L.forEach((x,i)=>{const w=OB_W.includes(c),d=w?{k:x}:obD(c,x);M.set(w?c+'_'+obH(x):c==='e'?'e_'+obH(d.v):c==='u'?'u_'+obH([x.key||'',x.text||'',x.iban||'',x.sign||''].join('|')):x.id,{c,d,x,i:c==='u'?n-i:i});}); // правилата: най-новото е първо
+  });
+  return M;
+}
+const obTtl=d=>'№ '+(d.num||'без номер')+' · '+(d.name||d.vin||'без име')+', '+fm(d.total);
+function obDiff(now=obRead()){ // промените, които сървърът още няма
+  const ops=[],T=Date.now()*1000;
+  now.forEach((x,id)=>{
+    const b=ob.base[id];if(!b){ops.push({t:'add',id,c:x.c,d:x.d,o:T+x.i,ttl:x.c==='d'?obTtl(x.d):''});return;}
+    const d={},was={};let n=0;for(const k in x.d)if(x.d[k]!==obTx(b.d[k])){d[k]=x.d[k];was[k]=obTx(b.d[k]);n++;}
+    if(n)ops.push({t:'set',id,c:x.c,d,was,ttl:x.c==='d'?obTtl(x.d):''});
+  });
+  for(const id in ob.base)if(!now.has(id)){const b=ob.base[id];if(OBK[b.c])ops.push({t:'del',id,c:b.c,d:{},was:b.d,ttl:b.c==='d'?obTtl(b.d):''});}
+  return ops.sort((a,b)=>OB_ORD.indexOf(a.c)-OB_ORD.indexOf(b.c)); // фактурите и движенията преди разнасянията
+}
+
+// ── Връщане: само собствените промени, поле по поле ──
+function obChg(A0,B0){const L=[];A0.forEach((a,id)=>{const b=B0.get(id);if(!b)L.push({id,c:a.c,a:a.d,b:null,i:a.i});else{const f={};let n=0;for(const k in a.d)if(a.d[k]!==b.d[k]){f[k]=[a.d[k],b.d[k]];n++;}if(n)L.push({id,c:a.c,f});}});B0.forEach((b,id)=>{if(!A0.has(id))L.push({id,c:b.c,a:null,b:b.d});});return L;}
+function obUndo(L){
+  const now=obRead(),del=new Set(),eq=(p,q)=>Object.keys(p).every(k=>p[k]===obTx(q[k]));
+  L.forEach(h=>{const x=now.get(h.id);
+    if(h.f){if(x)for(const k in h.f)if(x.d[k]===h.f[k][1])obSetF(h.c,h.id,x,k,h.f[k][0]);}
+    else if(h.a){if(!x)obAdd(h.c,h.id,h.a,h.i);}
+    else if(x&&eq(h.b,x.d))del.add(h.id);});
+  obDrop(del,now);obSort();obNote('Върнато назад',L);
+}
+function obSetF(c,id,x,k,v){if(c==='s'){st.napSent[x.d.k]=v;return;}if(c==='e'||c==='r'||OB_W.includes(c))return;obPut(c,x.x,k,v);}
+function obAdd(c,id,d,at){
+  const K=OBK[c];if(c==='c'){for(const k in d)obPut('c',st.set,k,d[k]);return;}
+  if(K.o){(st[K.o]=st[K.o]||{})[d.k]=c==='s'?d.v:1;return;}
+  const L=st[K.a]=st[K.a]||[],x=OB_W.includes(c)?d.k:c==='e'?JSON.parse(d.v):obMake(c,id,d);
+  if(at!==undefined&&at<L.length&&c!=='u')L.splice(at,0,x);else if(c==='u')L.unshift(x);else L.push(x);
+}
+function obDrop(ids,now){ // маха записи по номер
+  if(!ids.size)return;const by={};ids.forEach(id=>{const x=now.get(id);if(x)(by[x.c]=by[x.c]||[]).push(x);});
+  for(const c in by){const K=OBK[c];if(!K||c==='c')continue;if(K.o){by[c].forEach(x=>delete st[K.o][x.d.k]);continue;}const S=new Set(by[c].map(x=>x.x));st[K.a]=st[K.a].filter(x=>!S.has(x));}
+}
+// Редът е еднакъв при всички, защото от него зависи засичането при равни случаи
+function obSort(){
+  const o=(id,i)=>ob.base[id]?ob.base[id].o:9e15+i,by=(L,f,s)=>{const X=L.map((x,i)=>({x,id:f(x),i}));X.forEach(q=>q.o=o(q.id,q.i));X.sort((a,b)=>(a.o-b.o||(a.id<b.id?-1:a.id>b.id?1:0))*s);return X.map(q=>q.x);};
+  ['docs','moves','cod','sett','imports','staged','prefs'].forEach(a=>{if(st[a])st[a]=by(st[a],x=>x.id,1);});
+  st.merges=by(st.merges,x=>'e_'+obH(JSON.stringify(x)),1);
+  st.rules=by(st.rules,x=>'u_'+obH([x.key||'',x.text||'',x.iban||'',x.sign||''].join('|')),-1);
+}
+
+// ── Кой какво е направил: по един ред за всяко действие ──
+function obNote(msg,ch){
+  if(!ch.length)return;const M=new Map(st.docs.map(d=>[d.id,d])),D=new Map(),V=new Map(),V0=new Map(st.moves.map(m=>[m.id,m]));
+  const doc=(id,d)=>{const x=M.get(id)||d;if(x)D.set(id,obTtl(x));},items=s=>{try{return s?JSON.parse(s):[];}catch(e){return [];}},mv=id=>{const m=V0.get(id);if(m)V.set(id,m.acc+', '+fd(m.date)+', '+(m.name?m.name+', ':'')+fm(m.amt,true));};
+  ch.forEach(h=>{if(h.c==='d')doc(h.id,h.a||h.b);else if(h.c==='t'){[h.a,h.b].forEach(d=>d&&items(d.items).forEach(i=>doc(i.doc)));if(h.f&&h.f.items)h.f.items.forEach(s=>items(s).forEach(i=>doc(i.doc)));mv((h.a||h.b||{}).mv||(h.id.startsWith('t_')?h.id.slice(2):''));}else if(h.c==='m')mv(h.id);});
+  const L=D.size?[...D.values()]:[...V.values()],n=L.slice(0,5).join('; ')+(L.length>5?' и още '+(L.length-5):'');
+  const K={t:'Разнасяне на плащане',d:'Промяна по фактура',m:'Промяна по движение',u:'Запомнен вид на движения',p:'Начин на плащане или срок',e:'Свързани имена',c:'Настройки'},k=ch.map(h=>h.c).find(c=>K[c]);
+  ob.say.push({m:String(msg||K[k]||'Промяна').slice(0,300),n:n.slice(0,900),at:Date.now()});if(ob.say.length>200)ob.say.shift();
+}
+
+// ── Памет на този компютър: базата и данните се пазят с един запис, за да не се разминат ──
+const obStore=()=>obOther||!ob.joined?Promise.resolve():DB.set('obshta',{ob:{...ob},st:dump()});
+let obST=0;const obKeep=()=>{clearTimeout(obST);obST=setTimeout(()=>obStore().catch(()=>{obErr='Браузърът не позволи записа на този компютър.';obStat();}),120);};
+async function obLoad(){const x=await DB.get('obshta');if(!x||!x.ob||!x.ob.joined)return null;ob={...obZero(),...x.ob};return x.st;}
+
+// ── Изпращане ──
+function obSoon(ms){if(!obLive())return;clearTimeout(obT);obT=setTimeout(obSync,ms??200);}
+// Ако сървърът откаже група промени, тя се дели на две, докато остане само негодната. Другите влизат.
+async function obSend(part,bad,logs){
+  try{
+    const a=await OB.commit(part,logs);
+    part.forEach(x=>{
+      if(x.t==='del'){delete ob.base[x.id];return;}
+      const b=ob.base[x.id]||{c:x.c,d:{},o:x.o,v:0};Object.assign(b.d,x.d);b.by=ob.user.email;b.name=ob.user.name;b.at=a.at;ob.base[x.id]=b;
+    });
+    // версията (v) се взема само от получения запис; ако се сложи тук, чужда промяна, която чака на опашката, би се изпуснала
+    obLast=Date.now();
+  }catch(e){
+    if(e.code==='offline'||e.code==='limit'||!obOn||bad.length>7)throw e;
+    if(part.length===1){bad.push({x:part[0],e});return;}
+    const h=part.length>>1;await obSend(part.slice(0,h),bad,logs);await obSend(part.slice(h),bad,[]);
+  }
+}
+const obBig=ops=>ops.filter(x=>x.t==='del'&&(x.c==='d'||x.c==='m'));
+async function obSync(){
+  if(!obLive()||obBusy)return;
+  const ops=obDiff(),dels=obBig(ops),all=Object.values(ob.base).filter(b=>b.c==='d'||b.c==='m').length;
+  // много изтрити наведнъж не се махат от другите компютри, преди да се потвърди; дотогава не се праща нищо
+  if(!dels.length)obHold=null;
+  else if(dels.length>OB_MASS&&dels.length>all*.03&&!(obHold&&obHold.ok))obHold={n:dels.length};
+  else if(obHold&&!obHold.ok)obHold=null;
+  obHoldBar();obStat(ops.length);if(!ops.length){if(ob.say.length){ob.say=[];obKeep();}return;}
+  if(!obOn||obHold&&!obHold.ok)return;
+  obBusy=true;const part=ops.slice(0,OB_PART),bad=[],ns=Math.min(ob.say.length,40),logs=ob.say.slice(0,ns).map(s=>({c:'x',t:'set',d:{n:s.n,at:s.at},ttl:s.m}));let stop=false;
+  try{
+    await obSend(part,bad,logs);ob.say.splice(0,ns);
+    obErr=!bad.length?'':'Сървърът не прие '+(bad.length===1?'промяната':pl(bad.length,'промяна','промени'))+(bad[0].x.ttl?' по '+bad[0].x.ttl:'')+(bad.length>1?' и др':'')+'. Другите са записани.';
+  }catch(e){stop=true;obErr=e.code==='denied'?'Този профил няма достъп.':e.code==='offline'?'':e.msg||'Сървърът не прие промените.';if(e.code==='offline')obOn=false;}
+  obBusy=false;if(!obLive())return;obKeep();const rest=obDiff(),fresh=rest.some(x=>!bad.some(b=>b.x.id===x.id)); // fresh: има и друго за пращане освен отказаното
+  obStat(rest.length);if(fresh&&obOn&&!stop)obSoon(30);else if(obErr)obSoon(15000);
+  if(!fresh)obFlush();
+}
+
+// ── Получаване ──
+function obGot(list){
+  // v = поредна версия на самия запис; t = време в сървъра, по него се пита „какво е ново“
+  list.forEach(r=>{if(!OBK[r.c])return;obFull(r);obSeen=Math.max(obSeen,r.t);const b=ob.base[r.id];if(b&&b.v>=r.v)return;const q=obQ.get(r.id);if(!q||q.v<r.v)obQ.set(r.id,r);});
+  if(!obQ.size)ob.since=Math.max(ob.since,obSeen); // докъде е получено се помни чак когато е и записано тук
+  obFlush();
+}
+// Не пипа екрана, докато се пише, натиска, качва или има отворен прозорец
+function obIdle(){
+  if(obDown||Date.now()-obAct<350||$('dialog[open]')||document.body.classList.contains('busy'))return false;
+  const a=document.activeElement;if(!a||!a.closest||!a.closest('main')||!/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)||/^q-/.test(a.id)||/^(checkbox|radio|file)$/.test(a.type))return true;
+  return Date.now()-obAct>6000&&(a.tagName==='SELECT'||a.value===a.defaultValue);
+}
+function obFlush(){
+  clearTimeout(obQT);if(!obQ.size||!obLive())return;
+  // докато се чака отговор за изпратеното, полученото стои: иначе не се знае кое е по-ново
+  if(obBusy){obQT=setTimeout(obFlush,60);return;}
+  if(!obIdle()){obQT=setTimeout(obFlush,300);return;}
+  // разнасяне, което сочи фактура, още непристигнала тук, изчаква
+  const have=new Set(st.docs.map(d=>d.id)),inQ=new Set();obQ.forEach(r=>{if(r.c==='d')inQ.add(r.id);});
+  const early=r=>r.c==='t'&&!r.del&&r.d.items&&JSON.parse(r.d.items).some(i=>!have.has(i.doc)&&!inQ.has(i.doc)&&!ob.base[i.doc]);
+  let list=[...obQ.values()];const wait=list.filter(early);
+  if(wait.length&&(!obWaitAt||Date.now()-obWaitAt<20000)){obWaitAt=obWaitAt||Date.now();list=list.filter(r=>!wait.includes(r));obQT=setTimeout(obFlush,1000);}else{obWaitAt=0;wait.length=0;}
+  list.sort((a,b)=>OB_ORD.indexOf(a.c)-OB_ORD.indexOf(b.c)||(a.o||0)-(b.o||0));list.forEach(r=>obQ.delete(r.id));if(!list.length)return;
+  const now=obRead(),del=new Set(),who=new Map(),docs=new Set(),mvs=new Set();let n=0;
+  const tch=d=>{if(d.items)JSON.parse(d.items).forEach(i=>docs.add(i.doc));if(d.mv)mvs.add(d.mv);};
+  list.forEach(r=>{
+    const b=ob.base[r.id];if(b&&b.v>=r.v)return;const x=now.get(r.id),c=r.c,mine=r.by===ob.user.email;let ch=0;
+    if(r.del){
+      const dirty=x&&(!b||Object.keys(x.d).some(k=>x.d[k]!==obTx(b.d[k])));delete ob.base[r.id];
+      if(x&&!dirty){del.add(r.id);ch=1;} // променено тук, а изтрито другаде: остава
+    }else{
+      if(x){for(const k in r.d){const cur=x.d[k],was=b?obTx(b.d[k]):cur;if(cur===r.d[k])continue;
+          if(cur===was){obSetF(c,r.id,x,k,r.d[k]);ch=1;}
+          else if(c==='p'&&k==='nodes'){obPut('p',x.x,'nodes',JSON.stringify([...new Set([...JSON.parse(cur||'[]'),...JSON.parse(r.d[k]||'[]')])]));ch=1;}}}
+      else if(b&&Object.keys(r.d).every(k=>r.d[k]===obTx(b.d[k]))){b.v=r.v;return;} // изтрито тук, още не е изпратено
+      else{obAdd(c,r.id,r.d);ch=1;}
+      if(c==='t'&&ch)tch(r.d);
+      ob.base[r.id]={c,d:{...r.d},o:r.o,v:r.v,by:r.by,name:r.name,at:r.at};
+    }
+    if(ch){n++;if(!mine)who.set(r.name||r.by,(who.get(r.name||r.by)||0)+1);}
+  });
+  obDrop(del,now);if(!obQ.size)ob.since=Math.max(ob.since,obSeen);
+  if(!n){obKeep();obSoon(50);obStat();return;} // върнало се е само моето
+  obSort();const two=obOver(docs,mvs);recalc();obKeep();
+  if(who.size)obNews=[...who].map(([w,k])=>w+': '+pl(k,'промяна','промени')).join(', ')+' в '+obHM(Date.now());
+  const y=scrollY;render();if(scrollY!==y)scrollTo(0,y);
+  if(two.length)toast('Отбелязано е от двама едновременно: '+two.slice(0,2).join('; ')+(two.length>2?' и още '+(two.length-2):'')+'. Остана първото.');
+  obSoon(50);if(OBN){napSeen='';napLater();}
+}
+// Двама са отбелязали едно и също плащане в един миг: остава първото, на всички компютри едно и също
+function obOver(ids,mvs){
+  const out=[],ord=s=>ob.base[s.id]?ob.base[s.id].o:9e15,late=(a,b)=>ord(b[0])-ord(a[0])||(a[0].id<b[0].id?1:-1),dif=st.set.diff??100;
+  const D=new Map(st.docs.map(d=>[d.id,d])),MV=new Map(st.moves.map(m=>[m.id,m]));
+  const cut=(L,lim,f,name)=>{let S=sum(L,x=>f(x));if(L.length<2||Math.abs(S)<=lim)return;L.sort(late);for(const x of L){if(Math.abs(S)<=lim)break;const a=f(x);if(Math.sign(a)!==Math.sign(S))continue;S-=a;const [s,i]=x;s.items=s.kind==='offset'||!i?[]:s.items.filter(z=>z!==i);out.push(name);}};
+  mvs.forEach(id=>{const m=MV.get(id),L=st.sett.filter(s=>s.mv===id).map(s=>[s,null]);if(m)cut(L,Math.abs(m.amt)+dif,x=>sum(x[0].items,i=>i.amt),'плащане '+fm(Math.abs(m.amt))+' от '+fd(m.date));});
+  const by=new Map();st.sett.forEach(s=>s.items.forEach(i=>{if(!ids.has(i.doc))return;if(!by.has(i.doc))by.set(i.doc,[]);by.get(i.doc).push([s,i]);}));
+  by.forEach((L,id)=>{const d=D.get(id);if(d)cut(L,Math.abs(d.total)+dif,x=>x[1].amt,'№ '+(d.num||'без номер')+', '+d.name);});
+  return out;
+}
+
+// ── НАП Справка: фактурите идват направо от нейната обща база, а не от този браузър ──
+// Така всички компютри виждат едно и също, дори НАП Справка да не е отворена.
+const napFrom=()=>!!(OBN&&obLive());
+const napRows=()=>Object.entries(ob.nap?ob.nap.r:{}).sort((a,b)=>b[1].o-a[1].o||(a[0]<b[0]?-1:1)).map(([,x])=>({...x.d,_t:x.t}));
+// Ако друг компютър е работил с по-нови редове от НАП Справка, тук се изчаква и те да пристигнат
+const napReady=()=>!napFrom()||!!ob.nap&&!st.docs.some(d=>d.napT>ob.nap.since);
+function obNTake(L){
+  const N=ob.nap;let n=0;L.forEach(r=>{N.since=Math.max(N.since,r.t);
+    if(r.c==='f'){const h=N.r[r.id];if(h&&h.v>=r.v)return;n++;if(r.del)delete N.r[r.id];else N.r[r.id]={d:r.d,o:r.o,v:r.v,t:r.t};}
+    else if(r.c==='n'){if((N.fv||0)>=r.v)return;N.fv=r.v;n++;try{N.f=r.del?[]:JSON.parse(r.j)[0]||[];}catch(e){N.f=[];}}});
+  if(n){napSeen='';obKeep();}napLater();
+}
+async function obNap(){
+  if(!OBN||!obLive())return;clearTimeout(obNT);
+  if(!ob.nap){let L;try{L=await OBN.load();}catch(e){obNT=setTimeout(obNap,15000);return;}if(!obLive()||ob.nap)return;ob.nap={since:0,r:{},f:[],fv:0};obNTake(L);}
+  if(obNStop)obNStop();obNStop=OBN.listen(ob.nap.since,obNTake,on=>{if(on)napLater();});
+}
+
+// ── Свързване ──
+function obListen(){
+  if(obStop)obStop();obSeen=0;
+  obStop=OB.listen(ob.since,obGot,(on,why)=>{const was=obOn;obOn=on;if(why==='denied')obErr='Този профил няма достъп.';else if(on)obErr='';
+    if(why==='login')obGate('<h2>Влез отново</h2><p>Промените от този компютър са запазени и ще се изпратят, щом влезеш.</p>'+obSignBtn());
+    obStat();if(on&&!was){obSoon(20);if(view==='prom')obFeed();}});
+  obNap();
+}
+const obSignBtn=()=>OB.signHtml||'<button class="btn p" data-a="obin">Вход с Google</button>';
+// Екран върху програмата, докато не се влезе. Съобщението (m) е под бутоните.
+function obGate(h,m,w){let e=$('#obGate');if(!h){e&&e.remove();return;}if(!e){e=document.createElement('div');e.id='obGate';document.body.append(e);}e.innerHTML='<div class="card"'+(w?' style="width:min(620px,100%)"':'')+'>'+h+'<p class="red" id="obMsg" role="alert">'+esc(m||'')+'</p></div>';}
+const obWelcome=m=>obGate('<h2>Разплащания</h2><p>Данните са в обща база. Влизат само хората, на които собственикът е дал достъп. Входът е същият като в НАП Справка.</p>'+obSignBtn(),m);
+async function obStart(){
+  if(!await obLock()){obBusyTab();return;}
+  if(ob.user&&ob.joined){obListen();obStat();return;}
+  if(OB.auto)return obIn(OB.auto);
+  obGate('<h2>Разплащания</h2><p>Свързвам се с общата база…</p>');
+  let u=null;try{u=await OB.who();}catch(e){return obWelcome('Няма интернет. За първото влизане е нужен интернет.');}
+  if(u){ob.user=u;return obJoin().catch(e=>obFail(e,u.email));}
+  obWelcome();
+}
+function obFail(e,who){obWelcome(e.code==='denied'?(e.email||who||'Този профил')+' няма достъп до базата. Помоли собственика да го добави.':e.code==='offline'?'Няма интернет. За първото влизане е нужен интернет.':'Не се получи: '+(e.message||e.code));}
+async function obIn(who){
+  const m=$('#obMsg');if(m)m.textContent='';
+  try{
+    const u=await OB.signIn(who);if(!u)return;
+    ob.user=u;if(ob.joined){obGate();obListen();obStat();return;} // друг човек на същия компютър: данните са същите, подписва се новият
+    await obJoin();
+  }catch(e){obFail(e,who);}
+}
+// Първо влизане на този компютър: какво има тук и какво има в общата база
+const obCnt=s=>[pl(s.docs.length,'фактура','фактури'),pl(s.moves.length,'банково движение','банкови движения'),pl(s.sett.length,'ръчно разнасяне','ръчни разнасяния')].join(', ');
+async function obJoin(){
+  obGate('<h2>Разплащания</h2><p>Вземам данните от общата база…</p>');
+  const L=(await OB.load()).filter(r=>OBK[r.c]).map(obFull),here=st.docs.length+st.moves.length>0,srv=L.some(r=>r.c==='d'||r.c==='m');obJ={L,mine:here?dump():null};
+  if(!srv){
+    if(!here||OB.auto)return obJoined('all');
+    return obGate('<h2>Общата база за Разплащания е още празна</h2><p>От този компютър ще се прехвърлят '+obCnt(st)+', запомнените начини на плащане, правилата и настройките. След това всички работят с едни и същи данни.</p><div class="foot"><button class="btn" data-a="arhno">Запази архив</button><button class="btn" data-a="obno">Не сега</button><button class="btn p" data-a="obgo" data-how="all">Прехвърли ги</button></div>','',1);
+  }
+  if(!here)return obJoined('');
+  // пробно събиране, за да се види какво има само тук
+  const keep=st,dirty=st.dirty;let r;try{obBase(L);r=mergeState(JSON.parse(JSON.stringify(obJ.mine)));r.base={docs:st.docs,moves:st.moves,sett:st.sett};}finally{st=keep;st.dirty=dirty;recalc();}
+  if(!r.docs&&!r.moves&&!r.sett)return obJoined('');
+  const ln=(t,n)=>'<div class="ob-l"><span>'+t+'</span><b>'+n+'</b></div>',nd=L.filter(x=>x.c==='d').length,nm=L.filter(x=>x.c==='m').length;
+  obGate('<h2>Първо влизане на този компютър</h2>'+ln('В общата база','фактури '+nd+', движения '+nm)+ln('Само на този компютър: фактури',r.docs)+ln('Само на този компютър: банкови движения',r.moves)+ln('Само на този компютър: ръчни разнасяния',r.sett)+(r.diff?ln('С друга сума в базата',r.diff):'')+(r.conf?ln('Разнесени вече в базата по друг начин',r.conf):'')
+    +'<p>Остава написаното в общата база. Може да се добави само това, което го няма там. Ако не си сигурен, първо запази архив.</p><div class="foot"><button class="btn" data-a="arhno">Запази архив</button><button class="btn" data-a="obgo" data-how="">Без тях</button><button class="btn p" data-a="obgo" data-how="add">Добави ги в общата база</button></div>','',1);
+}
+// Данните точно както са в общата база
+function obBase(L){
+  const s=DEF();s.backupAt=st.backupAt;st=s;L.filter(r=>!r.del).sort((a,b)=>OB_ORD.indexOf(a.c)-OB_ORD.indexOf(b.c)||a.o-b.o).forEach(r=>obAdd(r.c,r.id,r.d));
+}
+function obJoined(how){
+  const J=obJ;obJ=null;if(!J)return;ob={...obZero(),user:ob.user};
+  J.L.forEach(r=>{ob.base[r.id]={c:r.c,d:{...r.d},o:r.o,v:r.v,by:r.by,name:r.name,at:r.at};ob.since=Math.max(ob.since,r.t);});
+  if(how!=='all'){obBase(J.L);obSort();}
+  ob.joined=true;recalc();
+  if(how==='add'&&J.mine){const r=mergeState(J.mine);recalc();ob.say.push({m:'Добавени от друг компютър',n:[pl(r.docs,'фактура','фактури'),pl(r.moves,'движение','движения'),pl(r.sett,'разнасяне','разнасяния')].join(', '),at:Date.now()});}
+  else if(how==='all'&&st.docs.length)ob.say.push({m:'Прехвърлени в общата база',n:obCnt(st),at:Date.now()});
+  undo=[];napSeen='';obGate();obStore().catch(()=>{});render();obListen();obSoon(10);
+}
+// Излизане: данните се махат от този компютър, в общата база остават
+async function obOut(){
+  const n=obDiff().length;
+  if(!await ask('Излез от този компютър',(n?'<b>Внимание: '+pl(n,'промяна още не е изпратена','промени още не са изпратени')+' и ще се '+(n===1?'изгуби':'изгубят')+'.</b> ':'')+'Фактурите и движенията се махат от този браузър и остават в общата база. Щом влезеш пак, ще ги видиш отново. Излиза се и от НАП Справка, защото входът е общ.',[[0,'Отказ'],[1,'Излез']]))return;
+  if(obStop)obStop();if(obNStop)obNStop();obStop=obNStop=null;clearTimeout(obT);clearTimeout(obQT);clearTimeout(obST);clearTimeout(saveT);clearTimeout(obNT);OB.signOut();obQ.clear();obHold=null;ob=obZero();obOn=false;obErr=obNews='';st=DEF();undo=[];results=[];sel.clear();napInfo={n:0,part:[],skip:0,noVat:0,vd:[],gone:[],diff:[],twin:[]};
+  await DB.set('obshta',null);await DB.set('state',null);recalc();view='home';render();obHoldBar();obWelcome();
+}
+// Един отворен раздел на компютър: два раздела с едни и същи данни биха си пречили
+function obLock(steal){
+  if(!navigator.locks)return Promise.resolve(true);
+  return new Promise(res=>{navigator.locks.request(DBN+'-razdel',steal?{steal:true}:{ifAvailable:true},l=>{if(!l){res(false);return;}res(true);return new Promise(()=>{});}).catch(()=>{if(saveT){clearTimeout(saveT);DB.set('obshta',{ob:{...ob},st:dump()}).catch(()=>{});}obOther=true;if(obStop)obStop();if(obNStop)obNStop();closeDlg();obBusyTab();});});
+}
+function obBusyTab(){obOther=true;obGate('<h2>Разплащания е отворена в друг раздел</h2><p>За да не се объркат данните, на един компютър се работи в един раздел. Данните са същите.</p><button class="btn p" data-a="obhere">Използвай този раздел</button>');}
+async function obHere(){await obLock(true);await new Promise(r=>setTimeout(r,500));location.reload();}
+
+// ── Екран ──
+function obBox(n){
+  if(!obLive())return '';if(n===undefined)n=obBox.n||0;obBox.n=n;const hold=obHold&&!obHold.ok;
+  const k=obErr?'bad':hold||!obOn?'off':n>0?'go':'ok',t=obErr||(hold?'Чака решение':!obOn?'Няма връзка':n>OB_PART?'Прехвърля се…':n>0?'Изпраща се…':'Общо за всички'),s=hold?'Виж лентата горе':!obOn?(n>0?pl(n,'промяна чака','промени чакат'):'Работи спокойно, ще се изпрати само'):n>OB_PART?'Остават '+n+' записа':obLast?'Записано в '+obHM(obLast):'Всичко е записано';
+  return '<div class="ob-s '+k+'"><i></i><b>'+esc(t)+'</b><span>'+esc(s)+'</span></div>'+(obNews?'<div class="ob-n">'+esc(obNews)+'</div>':'')+'<div class="ob-u"><span>'+esc(ob.user.name)+'</span><button class="lnk" data-a="obout">Изход</button></div>';
+}
+function obStat(n){const e=$('#saved');if(e&&OB)e.innerHTML=obBox(n);}
+function obHoldBar(){
+  let e=$('#obHold');const h=obHold&&!obHold.ok;if(!h){e&&e.remove();return;}
+  if(!e){e=document.createElement('div');e.id='obHold';e.setAttribute('role','alert');document.body.prepend(e);}
+  e.innerHTML='<span>От този компютър са изтрити '+obHold.n+' фактури и движения. Другите още ги виждат.</span><button class="btn p" data-a="obback">Върни ги</button><button class="btn d" data-a="obyes">Изтрий ги за всички</button>';
+}
+function obHoldGo(){obHold={ok:true,n:0};obHoldBar();obSync();}
+function obHoldBack(){ // връща изтритото и разнасянията му от това, което има в базата
+  const now=obRead();obDiff(now).forEach(o=>{if(o.t==='del')obAdd(o.c,o.id,ob.base[o.id].d);else if(o.t==='set'&&o.c==='t')for(const k in o.d)obPut('t',now.get(o.id).x,k,o.was[k]);});
+  obHold=null;undo=[];ob.say=[];obSort();recalc();save();obHoldBar();render();toast('Върнати са.');
+}
+let obFF='all',obFL=null;
+function vProm(){
+  if(!obLive())return head('Промени')+'<p>Вижда се само при работа с общата база.</p>';setTimeout(obFeed,0);
+  return head('Промени','Кой какво е направил, от всички компютри. Изтрита фактура може да се върне.')+'<div class="tools"><div class="chips">'+[['all','Всички'],['del','Изтрити фактури']].map(([k,t])=>'<button class="chip'+(obFF===k?' on':'')+'" data-a="obf" data-f="'+k+'">'+t+'</button>').join('')+'</div></div><div id="obFeed">'+(obFL&&obFL.f===obFF?obFL.h:'<div class="wrap"><div class="empty">Зарежда се…</div></div>')+'</div>';
+}
+async function obFeed(){
+  const f=obFF;let h;
+  try{const l=await OB.feed(f),have=new Set(st.docs.map(d=>d.id));
+    h=l.length?'<div class="wrap"><table><thead><tr><th>Кога</th><th>Кой</th><th>Какво</th><th></th></tr></thead><tbody>'+l.map(x=>'<tr><td class="nw">'+obWhen(f==='all'&&x.d&&x.d.at||x.at)+'</td><td class="nw">'+esc(obWho(x))+'</td><td>'+(f==='del'?'<b>Изтрита фактура</b>':'<b>'+esc(x.ttl||'')+'</b>')+'<span class="sub">'+esc(f==='del'?x.ttl:x.d&&x.d.n||'')+'</span></td><td>'+(f==='del'&&!have.has(x.rid)?'<button class="btn s" data-a="obret" data-id="'+esc(x.rid)+'">Върни</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="wrap"><div class="empty">'+(f==='del'?'Няма изтрити фактури.':'Още няма промени.')+'</div></div>';
+    obFL={f,h,l};
+  }catch(e){h='<div class="wrap"><div class="empty">Промените се виждат само с интернет.</div></div>';}
+  const e=$('#obFeed');if(e&&view==='prom'&&obFF===f)e.innerHTML=h;
+}
+function obRet(id){
+  const x=obFL&&obFL.l.find(q=>q.rid===id);if(!x||st.docs.some(d=>d.id===id))return;
+  commit('Фактурата е върната.',()=>{obAdd('d',id,obFull({c:'d',d:x.was}).d);const d=st.docs.find(q=>q.id===id);if(d.nap)st.napSkip=(st.napSkip||[]).filter(k=>k!==d.nap);});
+}
+if(OB){
+  addEventListener('mousedown',()=>{obDown=true;obAct=Date.now();},true);addEventListener('mouseup',()=>{obDown=false;obAct=Date.now();},true);
+  ['keydown','wheel','touchstart','input'].forEach(t=>addEventListener(t,()=>{obAct=Date.now();},{capture:true,passive:true}));
+  addEventListener('blur',()=>{obDown=false;});
+  addEventListener('beforeunload',()=>{if(saveT&&obLive())obStore();});
+}
+
+// ── Нова версия ──
+// Отворената страница остава стара, докато не се обнови. Проверява на сайта и показва лента с бутон.
+let verAt=0;
+async function checkVer(){
+  const m0=$('meta[name="ver"]'),my=m0&&m0.content;if(!my||document.hidden||Date.now()-verAt<6e5)return;verAt=Date.now();
+  try{const t=await (await fetch(location.pathname,{cache:'no-cache'})).text(),m=t.match(/<meta name="ver" content="(\w+)">/);
+    if(m&&m[1]!==my&&!$('#verBar')){const e=document.createElement('div');e.id='verBar';e.setAttribute('role','status');e.innerHTML='<span>Има нова версия на програмата. Данните ти остават.</span><button class="btn" data-a="reload">Обнови</button>';document.body.prepend(e);}
+  }catch(e){verAt=0;}
+}
+if(location.protocol==='https:'){setTimeout(checkVer,4000);setInterval(checkVer,6e5);document.addEventListener('visibilitychange',checkVer);}
 
 // ═══════════════════════════════════════════════════════════════════
 //  КАЧВАНЕ НА ФАЙЛОВЕ
@@ -1440,7 +1936,7 @@ function openCash(ids){const D=ids.map(i=>A.byId.get(i)).filter(d=>d&&d.left);if
   $('#cf [name=w]').addEventListener('change',e=>{const b=e.target.value==='bank',f=$('#cf fieldset'),d=$('#cf [name=d]');if(f)f.style.display=b?'none':'grid';if(b&&one&&d.value===one.date)d.value='';if(b)d.focus();});
   dlgSave=()=>{const v=Object.fromEntries(new FormData($('#cf')));if(v.w==='bank'){v.r='';if(!v.d){$('#cfe').textContent='Попълни датата на превода от извлечението.';return;}}let amt=null;if(one){amt=E.cents(v.a);if(amt!==null&&/лв|bgn/i.test(v.a)){amt=Math.round(amt/1.95583);if(Math.abs(amt-leftOf(one))<=1)amt=leftOf(one);}if(amt===null||!amt||Math.sign(amt)!==Math.sign(leftOf(one))||Math.abs(amt)>Math.abs(leftOf(one))){$('#cfe').textContent='Сумата трябва да е до '+fm(leftOf(one))+' €.';return;}}
     closeDlg();commit('',()=>{D.forEach(d=>{const x=one&&amt!==null?(d.dir==='out'?amt:-amt):d.rem;delete st.rejects['way|'+d.id];st.sett.push({id:E.uid('t'),kind:v.w,date:v.d||d.date,mv:'',items:[{doc:d.id,amt:x}],conf:3,why:'отбелязано от теб'});});sel.clear();
-      if(v.r&&v.w!=='diff'){setWay(same.p,same.dir,v.w,v.r==='from'?D.map(d=>d.date).sort()[0]:'');return wayTxt(same.p,same.dir,v.w);}return pl(D.length,'фактура е отбелязана','фактури са отбелязани')+' като платени '+WAY[v.w]+'.';});toast(D.length===1&&!v.r?'Отбелязано: '+WAY[v.w]+'.':v.r&&v.w!=='diff'?wayTxt(same.p,same.dir,v.w):pl(D.length,'фактура е отбелязана','фактури са отбелязани')+': '+WAY[v.w]+'.',true);};}
+      if(v.r&&v.w!=='diff'){setWay(same.p,same.dir,v.w,v.r==='from'?D.map(d=>d.date).sort()[0]:'');return wayTxt(same.p,same.dir,v.w);}return pl(D.length,'фактура е отбелязана','фактури са отбелязани')+(D.length===1?' като платена ':' като платени ')+WAY[v.w]+'.';});toast(D.length===1&&!v.r?'Отбелязано: '+WAY[v.w]+'.':v.r&&v.w!=='diff'?wayTxt(same.p,same.dir,v.w):pl(D.length,'фактура е отбелязана','фактури са отбелязани')+': '+WAY[v.w]+'.',true);};}
 function offset(D){const P=D.filter(d=>d.rem>0).sort((a,b)=>a.date<b.date?-1:1),N=D.filter(d=>d.rem<0).sort((a,b)=>a.date<b.date?-1:1);if(!P.length||!N.length){toast('За прихващане избери документи в двете посоки: например фактура и кредитно известие.');return;}
   if(new Set(D.map(d=>d.p.id)).size>1){toast('Прихващане се прави само между документи на един партньор.');return;}
   const t=Math.min(sum(P,d=>d.rem),-sum(N,d=>d.rem));const take=(L,s)=>{let r=t;const o=[];for(const d of L){if(!r)break;const a=Math.min(Math.abs(d.rem),r);o.push({doc:d.id,amt:s*a});r-=a;}return o;};const items=[...take(P,1),...take(N,-1)];
@@ -1465,11 +1961,11 @@ function openFind(id){const d=A.byId.get(id);if(!d)return;const sg=Math.sign(d.r
   const draw=()=>{const L=F($('#fpq').value.trim());$('#fp').innerHTML=L.length?'<table><tbody>'+L.map(m=>'<tr><td class="nw">'+fd(m.date)+'<span class="sub">'+esc(m.acc)+'</span></td><td><b>'+esc(m.name)+'</b><span class="sub">'+esc(m.reason.replace(/<br\/?>/g,', '))+'</span></td><td class="num">'+fm(m.amt)+(m.S?'<span class="sub">свободни '+fm(m.left)+'</span>':'')+'</td><td><button class="btn s p" data-a="pickmv" data-id="'+m.id+'" data-doc="'+d.id+'">Това е</button></td></tr>').join('')+'</tbody></table>':'<div class="empty">Няма подходящо свободно плащане в банката. Ако е платена в брой, отбележи я от фактурата.</div>';};$('#fpq').addEventListener('input',draw);draw();}
 
 const ACT={
-  go:d=>go(d.v),undo:()=>doUndo(),close:()=>closeDlg(),
+  go:d=>go(d.v),back:()=>history.back(),undo:()=>doUndo(),close:()=>closeDlg(),
   sort:d=>{const s=TS[d.t];if(s.k===d.k)s.d=-s.d;else{s.k=d.k;s.d=1;}render();},more:d=>{TS[d.t].n+=500;render();},
-  partner:d=>{const p=A.P.get(d.id);V.pnode=p?[...p.nodes]:null;V.pid=d.id;go('partner');},parf:d=>{V.par.f=d.f;render();},
+  partner:d=>{const p=A.P.get(d.id);go('partner',{pnode:p?[...p.nodes]:null,pid:d.id});},parf:d=>{V.par.f=d.f;render();},
   invf:d=>{invFilter(d.dir).f=d.f;sel.clear();if(view!==d.dir)go(d.dir);else render();},bankf:d=>{V.bank.f=d.f;V.bank.cat='';if(view!=='bank')go('bank');else render();},
-  report:d=>{V.rep.id=d.id;if(view!=='reports')go('reports');else{render();scrollTo(0,0);}},per:d=>{V.rep.a=d.from;V.rep.b=d.to;render();},print:()=>{const s=TS['rep_'+V.rep.id];if(s){s.n=1e6;render();}window.print();},
+  report:d=>go('reports',{rep:{...V.rep,id:d.id}}),per:d=>{V.rep.a=d.from;V.rep.b=d.to;render();},print:()=>{const s=TS['rep_'+V.rep.id];if(s){s.n=1e6;render();}window.print();},
   doc:d=>openDoc(d.id),alloc:d=>openAlloc(d.id),findpay:d=>openFind(d.id),pickmv:d=>openAlloc(d.id,d.doc),
   cash:d=>openCash(d.ids==='sel'?[...sel]:[d.ids]),ki:d=>openKi(d.id),dsave:()=>dlgSave&&dlgSave(),
   selall:(d,e)=>{const on=e.checked;$$('[data-sel]').forEach(c=>{c.checked=on;on?sel.add(c.dataset.sel):sel.delete(c.dataset.sel);});updBulk();},selclr:()=>{sel.clear();render();},
@@ -1496,11 +1992,12 @@ const ACT={
   twin:d=>{const a=A.P.get(d.id),b=A.P.get(d.to);commit(a.name+' е свързан с '+b.name+'.',()=>{st.merges.push([nodeP(b),nodeP(a),a.name,b.name]);});},
   twinno:d=>{const k=twinKey(A.P.get(d.id).name,A.P.get(d.to).name);commit('Няма да ги предлагам пак.',()=>{(st.nots=st.nots||[]).push(k);});},
   delmerge:d=>commit('Разделени са.',()=>{st.merges.splice(+d.i,1);}),delrule:d=>commit('Правилото е махнато.',()=>{st.rules.splice(+d.i,1);}),
-  delimp:async d=>{const x=st.imports.find(i=>i.id===d.id);const n=st.docs.filter(q=>q.imp===d.id).length+st.moves.filter(q=>q.imp===d.id).length+(st.cod||[]).filter(q=>q.imp===d.id).length;if(await ask('Да махна ли този файл?','„'+esc(x.name)+'“ и '+n+' записа, качени с него, ще се премахнат. Може да се върне веднага след това.',[[1,'Махни'],[0,'Отказ']]))commit('Файлът е махнат.',()=>{st.cod=(st.cod||[]).filter(q=>q.imp!==d.id);st.docs=st.docs.filter(q=>q.imp!==d.id);st.moves=st.moves.filter(q=>q.imp!==d.id);st.imports=st.imports.filter(q=>q.id!==d.id);const M=new Set(st.moves.map(m=>m.id));st.sett=st.sett.filter(s=>!s.mv||M.has(s.mv));results=[];});},
+  delimp:async d=>{const x=st.imports.find(i=>i.id===d.id);const n=st.docs.filter(q=>q.imp===d.id).length+st.moves.filter(q=>q.imp===d.id).length+(st.cod||[]).filter(q=>q.imp===d.id).length;if(await ask('Да махна ли този файл?','„'+esc(x.name)+'“ и '+n+' записа, качени с него, ще се премахнат'+(obLive()?' за всички компютри':'')+'. Може да се върне веднага след това.',[[1,'Махни'],[0,'Отказ']])){if(obLive())obHold={ok:true,n:0};commit('Файлът е махнат.',()=>{st.cod=(st.cod||[]).filter(q=>q.imp!==d.id);st.docs=st.docs.filter(q=>q.imp!==d.id);st.moves=st.moves.filter(q=>q.imp!==d.id);st.imports=st.imports.filter(q=>q.id!==d.id);const M=new Set(st.moves.map(m=>m.id));st.sett=st.sett.filter(s=>!s.mv||M.has(s.mv));results=[];});}},
   remind:()=>{const p=curP(),L=p.docs.filter(d=>d.dir==='out'&&d.left).sort((a,b)=>a.date<b.date?-1:1);const t='Здравейте,\n\nПо наши данни към '+fd(today())+' следните документи не са уредени:\n\n'+L.map(d=>'• '+(d.total<0?'Кредитно известие':'Фактура')+(numOf(d)?' № '+numOf(d):'')+' от '+fd(d.date)+': '+fm(leftOf(d))+' €').join('\n')+'\n\nОбщо: '+fm(sum(L,leftOf))+' €\n\nМоля да ги платите или да ни пишете, ако при вас е различно. Ако вече сте платили, не обръщайте внимание на това писмо.\n\nПоздрави,\n'+(st.set.firm||'');
     dlg('<h2>Напомняне за '+esc(p.name)+'</h2><textarea id="rt" rows="14" style="width:100%" aria-label="Текст">'+esc(t)+'</textarea><div class="foot"><button class="btn p" data-a="copyt">Копирай</button></div>',1);},
   copyt:async()=>{const t=$('#rt');try{await navigator.clipboard.writeText(t.value);}catch(e){t.select();document.execCommand('copy');}closeDlg();toast('Копирано. Постави го в имейл или съобщение.');},
-  backup:()=>openArchive(),
+  backup:()=>openArchive(),reload:()=>location.reload(),
+  obin:()=>obIn(),obgo:d=>obJoined(d.how),obno:()=>{ob.user=null;obJ=null;obWelcome();},obout:()=>obOut(),obhere:()=>obHere(),obback:()=>obHoldBack(),obyes:()=>obHoldGo(),obf:d=>{obFF=d.f;render();},obret:d=>obRet(d.id),
   wipe:async()=>{if(await ask('Да изчистя ли всичко?','Ще се премахнат '+st.docs.length+' фактури, '+st.moves.length+' движения и всички запомнени неща. Преди това ще се свали архив.',[[1,'Свали архив и изчисти'],[0,'Отказ']])){await saveArchive('');commit('Изчистено.',()=>{const s=st.set;st=DEF();st.set=s;st.backupAt=today();results=[];sel.clear();});napSeen='';napSync(true);}},
   arhno:()=>arhDo(''),napoff:()=>{commit(st.set.napOff?'Връзката е включена.':'Връзката е изключена.',()=>{st.set.napOff=st.set.napOff?0:1;});napSeen='';napSync();},napkeep:()=>napGone(0),naptwin:d=>napTwin(d.k),naprm:()=>napGone(1),ocrgo:()=>ocrRun(),ocrre:d=>{ocrQ[+d.i].s='wait';ocrQ[+d.i].err='';render();ocrRun();},ocrrm:d=>{ocrQ.splice(+d.i,1);render();},
   stgadd:d=>stgAdd([d.id]),stgall:()=>stgAdd(st.staged.filter(x=>x.date&&!x.fx).map(x=>x.id)),stgrm:d=>commit('Махната.',()=>{st.staged=st.staged.filter(x=>x.id!==d.id);}),
@@ -1537,8 +2034,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest&&e.
 ['dragover','drop','dragleave'].forEach(t=>document.addEventListener(t,e=>{if(!e.dataTransfer||![...e.dataTransfer.types].includes('Files'))return;e.preventDefault();const z=$('#drop');z&&z.classList.toggle('on',t==='dragover');if(t==='drop')handleFiles(e.dataTransfer.files);}));
 
 (async()=>{
-  try{const o=await DB.get('state');if(o){st=hydrate(o);saveState='Заредено';}else saveState='Нови данни';navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{});}catch(e){saveState='⚠ Браузърът не позволява запис';}
-  recalc();const h=location.hash.slice(1);if(NAV.some(n=>n&&n[0]===h))view=h;render();napSync(true);if(farN){save();toast('При '+pl(farN,'фактура','фактури')+' на чужди фирми ДДС вече не се брои за дълг.');}
+  try{const o=OB&&await obLoad()||await DB.get('state');if(o){st=hydrate(o);saveState='Заредено';}else saveState='Нови данни';navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{});}catch(e){saveState='⚠ Браузърът не позволява запис';}
+  recalc();{const h=location.hash.slice(1),s=history.state;if(s&&s.raz)bkTake(s);else if(NAV.some(n=>n&&n[0]===h))view=h;render();if(s&&s.raz)scrollTo(0,s.y||0);}bkPut();if(OB)return obStart();napSync(true);if(farN){save();toast('При '+pl(farN,'фактура','фактури')+' на чужди фирми ДДС вече не се брои за дълг.');}
 })();
 </script>
 </body>
