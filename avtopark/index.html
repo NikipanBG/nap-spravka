@@ -448,7 +448,7 @@ function readings(id){
 const odoNow=id=>Math.max(0,...readings(id).map(r=>r[1]));
 function kmIn(id,from,to){
   const r=readings(id).filter(x=>x[0]<=to);if(!r.length)return 0;
-  const before=r.filter(x=>x[0]<from),inside=r.filter(x=>x[0]>=from);
+  const before=r.filter(x=>x[0]<from&&x[0]>=addDays(from,-60)),inside=r.filter(x=>x[0]>=from); // по-стар пробег не е изминат в този период
   if(!inside.length)return 0;
   const a=before.length?before[before.length-1][1]:inside[0][1];
   return Math.max(0,inside[inside.length-1][1]-a);
