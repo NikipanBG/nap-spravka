@@ -2,7 +2,7 @@
 <html lang="bg">
 <head>
 <meta charset="UTF-8">
-<meta name="ver" content="df74175f32">
+<meta name="ver" content="350fc5ec90">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Разплащания · фактури и банка</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6b4a'/%3E%3Cpath d='M8 17l5 5L24 10' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -546,7 +546,7 @@ function run(st){
   // 6) кредитно известие срещу фактура със същата сума
   B.P.forEach(p=>{for(const dir of ['out','in']){const cr=p.docs.filter(d=>d.dir===dir&&d.total<0&&open(d)&&!d.noauto);for(const c of cr){if(digits(c.ref))continue;const f=p.docs.filter(d=>d.dir===dir&&d.total>0&&d.date<=c.date&&Math.abs(d.rem+c.rem)<=Math.min(tol,2)).sort((a,b)=>a.date<b.date?1:-1)[0];if(f&&!rej[c.id+'|'+f.id])settle('offset',null,[{doc:f.id,amt:f.rem},{doc:c.id,amt:c.rem}],2,'КИ за цялата фактура',{date:c.date});}}});
   // 7а) отчети от куриери: с кой превод е дошла пратката и на коя фактура е
-  const codMv=new Map(),codDoc=new Map(),codWait=new Set(),CX=(st.cod||[]).filter(x=>x.sum>0);
+  const codMv=new Map(),codDoc=new Map(),codWait=new Set(),CX=(st.cod||[]).filter(x=>x.sum>0&&x.c!=='ПОС');
   for(const [c,re] of [['Еконт',/ЕКОНТ|ECONT/i],['Спиди',/СПИДИ|SPEEDY/i]]){const X=CX.filter(x=>x.c===c);if(!X.length)continue;const M=order.filter(m=>m.amt>0&&!m.S&&re.test(m.name));
     X.filter(x=>x.tot).forEach(x=>{const m=M.find(q=>!q.codT&&q.reason.includes(x.no)&&Math.abs(q.amt-x.sum)<=1);if(m){m.codT=x;codMv.set(x.id,m);}});
     const free=(m,a,b)=>X.filter(x=>!x.tot&&x.date&&!codMv.has(x.id)&&dayN(m.date)-dayN(x.date)>=a&&dayN(m.date)-dayN(x.date)<=b);
@@ -704,6 +704,18 @@ function codTable(rows){
       return {c:'Спиди',tot:1,list};}}
   return null;
 }
+// Месечният файл от ПОС терминалите в ДСК (…_TRN.csv), по едно плащане на ред. Номерът на картата не се взима.
+// sum = сумата на клиента, tot = таксата на банката, got = кога е платено, date = кога е заверено по сметката, co = сметката
+function posTable(rows){
+  for(let i=0;i<Math.min(rows.length,6);i++){const h=(rows[i]||[]).map(c=>clean(c).toLowerCase()),f=x=>h.indexOf(x);
+    const dz=f('дата на заверка'),dt=f('дата на транзакция на пос'),tm=f('час'),ps=f('номер на пос'),am=f('сума'),fe=f('комисионна'),ad=f('адрес'),ac=f('сметка'),cu=f('валута');
+    if(dz<0||dt<0||ps<0||am<0||fe<0)continue;
+    const list=[],N=new Map();let bad=0;for(const r of rows.slice(i+1)){const got=iso(r[dt]),t=clean(r[ps]),a=cents(r[am]);if(!got||!t||!a){if(t&&a)bad++;continue;}
+      const cur=cu>=0?clean(r[cu]):'',date=iso(r[dz])||got,hm=clean(r[tm]).replace(/^(\d):/,'0$1:').slice(0,5),b=[got,hm,t,a].join(' '),n=(N.get(b)||0)+1;N.set(b,n);
+      const eur=c=>toEur(c,cur,got);list.push({c:'ПОС',no:b+(n>1?' '+n:''),to:clean(r[ad]).replace(/^(BUL|UL|ZHK|PL)\.? */i,'')||t,co:ac>=0?clean(r[ac]).replace(/\D/g,'').replace(/^0+/,''):'',sum:eur(a),made:hm,got,date,inv:'',stt:'',tot:eur(cents(r[fe])||0)});}
+    return {c:'ПОС',list,bad};}
+  return null;
+}
 function addCod(st,list,imp){
   st.cod=st.cod||[];const M=new Map(st.cod.map(x=>[x.c+'|'+x.no,x])),to=[],ids=idsOf(st.cod);let add=0,upd=0,dup=0;
   for(const x of list){const k=x.c+'|'+x.no,e=M.get(k);if(!e){const n={id:nid('n',k,ids),imp,...x};st.cod.push(n);M.set(k,n);to.push(n);add++;continue;}
@@ -774,7 +786,7 @@ function addDocs(st,list,imp){
     const n={id:nid('d',[d.dir,digits(d.num)||d.num,pk(d),d.type,d.date,d.total].join('|'),ids),imp,...d};st.docs.push(n);to.push(n);used.add(n);if(digits(n.num))push(byN,nk(n),n);add++;}
   return {add,dup,upd,diff,to,fix};
 }
-return {num,cents,iso,dayN,dayAdd,fold,toks,nameKey,sim,vinKey,isIban,ibanOf,digits,numScore,parseReason,CATS,category,isCard,run,suggest,parseCsv,clean,mapHeader,findTable,detectTable,docsFromTable,docType,payWay,mkDoc,farVat,dropVat,twinDoc,paysera,bankTable,dskXml,diaryTxt,codTable,addCod,addMoves,addDocs,uid,idBy,toEur,compact};
+return {num,cents,iso,dayN,dayAdd,fold,toks,nameKey,sim,vinKey,isIban,ibanOf,digits,numScore,parseReason,CATS,category,isCard,run,suggest,parseCsv,clean,mapHeader,findTable,detectTable,docsFromTable,docType,payWay,mkDoc,farVat,dropVat,twinDoc,paysera,bankTable,dskXml,diaryTxt,codTable,posTable,addCod,addMoves,addDocs,uid,idBy,toEur,compact};
 })();
 </script>
 <script>
@@ -1163,11 +1175,19 @@ const REP=[
  {id:'dup',t:'Двойни и надплатени',d:'Платено повторно или повече от фактурата',f:()=>{const L=st.moves.filter(m=>m.flag||(m.S&&m.left&&!m.miss.length));return {cols:[['Дата','d'],['Партньор','p'],['Сума','m'],['В повече','m'],['Какво е','t'],['Основание','t']],rows:L.map(m=>{const q=m.dupOf&&A.mvId.get(m.dupOf);return {m,c:[m.date,m.pp,m.amt,Math.abs(m.left||(m.S?0:m.amt)),m.flag==='dup'?(q?'същото е платено и на '+fd(q.date):'фактурата вече е платена'):'платено повече или аванс',m.reason]};})};}},
  {id:'cat',t:'Движения по вид и месец',d:'Заплати, данъци, такси, куриери и останалите',per:1,f:o=>{const L=st.moves.filter(m=>inP(m.date,o)),M=monthsOf(L.map(m=>m.date));const k=m=>m.S?(m.amt>0?'Плащания от клиенти по фактури':'Плащания към доставчици по фактури'):m.cat?E.CATS[m.cat]:m.amt>0?'Влезли, без намерена фактура':'Излезли, без намерена фактура';const rows=[...byP(L,k)].map(([t,v])=>({c:[t,v.length,...M.map(x=>sum(v.filter(m=>m.date.startsWith(x)),m=>m.amt)),sum(v,m=>m.amt)]})).sort((a,b)=>b.c[b.c.length-1]-a.c[a.c.length-1]);return {cols:[['Вид','t'],['Брой','i'],...M.map(x=>[mShort(x),'m']),['Общо','m']],rows,foot:['Общо',L.length,...M.map((x,i)=>sum(rows,r=>r.c[i+2])),sum(L,m=>m.amt)]};}},
  {id:'flow',t:'Пари по банка по месеци',d:'Влезли и излезли по сметки',per:1,f:o=>{const L=st.moves.filter(m=>m.cat!=='own'&&inP(m.date,o)),M=monthsOf(L.map(m=>m.date)),Ac=[...new Set(L.map(m=>m.acc))].sort();const g=(x,a,s)=>sum(L.filter(m=>m.date.startsWith(x)&&(!a||m.acc===a)&&Math.sign(m.amt)===s),m=>m.amt);const rows=M.map(x=>({c:[mName(x),...Ac.flatMap(a=>[g(x,a,1),g(x,a,-1)]),g(x,'',1),g(x,'',-1),g(x,'',1)+g(x,'',-1)]}));return {cols:[['Месец','t'],...Ac.flatMap(a=>[[a+' влезли','m'],[a+' излезли','m']]),['Всичко влезли','m'],['Всичко излезли','m'],['Разлика','m']],rows,foot:['Общо',...rows[0]?rows[0].c.slice(1).map((_,i)=>sum(rows,r=>r.c[i+1])):[]],fixed:1,note:'Без преводите между собствените сметки.'};}},
+ {id:'pos',t:'ПОС плащания по месеци',d:'Минали през терминалите, такса и какво е влязло в основната сметка',per:1,f:rPos},
+ {id:'posl',t:'ПОС плащания едно по едно',d:'Дата, обект, сума, такса и кога е заверено',per:1,f:rPosL},
  {id:'cod',t:'Наложени платежи',d:'Какво са превели куриерите по месеци',per:1,f:o=>{const L=st.moves.filter(m=>m.cat==='cod'&&inP(m.date,o)),C=cashItems('cod').filter(x=>inP(x.date,o)),M=monthsOf([...L.map(m=>m.date),...C.map(x=>x.date)]);const rows=[...byP(L,m=>m.pp)].map(([p,v])=>({c:[p,v.length,...M.map(x=>sum(v.filter(m=>m.date.startsWith(x)),m=>m.amt)),sum(v,m=>m.amt)]})).sort((a,b)=>b.c[b.c.length-1]-a.c[a.c.length-1]);if(C.length)rows.push({k:'sum',c:['Фактури, отбелязани с наложен платеж',C.length,...M.map(x=>sum(C.filter(q=>q.date.startsWith(x)),q=>q.amt)),sum(C,q=>q.amt)]});return {cols:[['Куриер','p'],['Преводи','i'],...M.map(x=>[mShort(x),'m']),['Общо','m']],rows,fixed:1};}},
- {id:'codl',t:'Наложени платежи по пратки',d:'От отчетите на куриерите: дошла ли е сумата и на коя фактура е',per:1,f:o=>{const L=(st.cod||[]).filter(x=>inP(x.date||x.got||x.made,o)&&!(x.tot&&A.codMv.get(x.id)?.codL)).sort((a,b)=>(a.date||'9')<(b.date||'9')?1:-1);return {cols:[['Изплатена','d'],['Куриер','t'],['Пратка или документ','t'],['Получател','t'],['Сума','m'],['В банката','t'],['Фактура','n']],rows:L.map(x=>{const m=A.codMv.get(x.id);return {c:[x.date,x.c,x.no,x.tot?'няма го в отчета':[x.to,x.co].filter(Boolean).join(', '),x.sum,m?'дошла на '+fd(m.date):x.date?'не е намерена':'още не е изплатена',A.byId.get(A.codDoc.get(x.id))||null]};}),foot:['Общо','',L.length+' бр.','',sum(L,x=>x.sum),'','']};}},
+ {id:'codl',t:'Наложени платежи по пратки',d:'От отчетите на куриерите: дошла ли е сумата и на коя фактура е',per:1,f:o=>{const L=(st.cod||[]).filter(x=>x.c!=='ПОС'&&inP(x.date||x.got||x.made,o)&&!(x.tot&&A.codMv.get(x.id)?.codL)).sort((a,b)=>(a.date||'9')<(b.date||'9')?1:-1);return {cols:[['Изплатена','d'],['Куриер','t'],['Пратка или документ','t'],['Получател','t'],['Сума','m'],['В банката','t'],['Фактура','n']],rows:L.map(x=>{const m=A.codMv.get(x.id);return {c:[x.date,x.c,x.no,x.tot?'няма го в отчета':[x.to,x.co].filter(Boolean).join(', '),x.sum,m?'дошла на '+fd(m.date):x.date?'не е намерена':'още не е изплатена',A.byId.get(A.codDoc.get(x.id))||null]};}),foot:['Общо','',L.length+' бр.','',sum(L,x=>x.sum),'','']};}},
  {id:'codx',t:'Преводи от куриери без отчет',d:'За кои месеци да свалиш отчет от куриера',per:1,f:o=>{const L=st.moves.filter(m=>m.cat==='cod'&&m.amt>0&&inP(m.date,o)),K=m=>/ЕКОНТ|ECONT/i.test(m.name)?'Еконт':/СПИДИ|SPEEDY/i.test(m.name)?'Спиди':m.pp.name;const rows=[...byP(L,m=>m.date.slice(0,7)+'|'+K(m))].sort((a,b)=>a[0]<b[0]?-1:1).map(([k,v])=>{const x=v.filter(m=>!m.codL&&!m.codT);return x.length?{c:[mName(k.slice(0,7)),k.slice(8),v.length,sum(v,m=>m.amt),x.length,sum(x,m=>m.amt)]}:null;}).filter(Boolean);return {cols:[['Месец','t'],['Куриер','t'],['Преводи','i'],['Превел','m'],['Без отчет','i'],['Сума без отчет','m']],rows,fixed:1,foot:['Общо','',...[2,3,4,5].map(i=>sum(rows,r=>r.c[i]))]};}},
+ ['Без ДДС и чужбина'],
+ {id:'novat',t:'Издадени без ДДС',d:'Фактури за чужбина: в ЕС и извън ЕС, с остатък и плащане',per:1,f:rNoVat},
+ {id:'vies',t:'За VIES декларацията',d:'Клиенти от ЕС по месец и ДДС номер, готови суми',per:1,f:rVies},
+ ['За проверка'],
+ {id:'gaps',t:'Пропуснати номера',d:'Издадени фактури, които ги няма в програмата',per:1,f:rGaps},
+ {id:'dates',t:'Сгрешени дати',d:'Годината не пасва на номера или датата е в бъдещето',f:rDates},
  ['Обороти'],
- {id:'month',t:'Фактури и ДДС по месеци',d:'Основа, ДДС, общо и неплатено',per:1,f:o=>{const L=st.docs.filter(d=>inP(d.date,o)),M=monthsOf(L.map(d=>d.date));const rows=M.map(x=>{const v=L.filter(d=>d.date.startsWith(x)),u=v.filter(d=>d.dir==='out'),i=v.filter(d=>d.dir==='in');return {c:[mName(x),sum(u,d=>d.net),sum(u,d=>d.vat),sum(u,d=>d.total),sum(u,leftOf),sum(i,d=>d.net),sum(i,d=>d.vat),sum(i,d=>d.total),sum(i,leftOf),sum(u,d=>d.vat)-sum(i,d=>d.vat)]};});return {cols:[['Месец','t'],['Издадени: основа','m'],['ДДС','m'],['Общо','m'],['Неплатени','m'],['Получени: основа','m'],['ДДС','m'],['Общо','m'],['Неплатени','m'],['ДДС разлика','m']],rows,fixed:1,foot:['Общо',...[1,2,3,4,5,6,7,8,9].map(i=>sum(rows,r=>r.c[i]))],note:'По дата на фактурата. Служи за ориентир и не замества дневниците за НАП.'};}},
+ {id:'month',t:'Фактури и ДДС по месеци',d:'Основа, ДДС, общо и неплатено',per:1,f:o=>{const L=st.docs.filter(d=>inP(d.date,o)),M=monthsOf(L.map(d=>d.date));const rows=M.map(x=>{const v=L.filter(d=>d.date.startsWith(x)),u=v.filter(d=>d.dir==='out'),i=v.filter(d=>d.dir==='in');return {c:[mName(x),sum(u,d=>d.net),sum(u.filter(d=>!d.vat&&!fromBank(d)),d=>d.net),sum(u,d=>d.vat),sum(u,d=>d.total),sum(u,leftOf),sum(i,d=>d.net),sum(i,d=>d.vat),sum(i,d=>d.total),sum(i,leftOf),sum(u,d=>d.vat)-sum(i,d=>d.vat)]};});return {cols:[['Месец','t'],['Издадени: основа','m'],['От нея без ДДС','m'],['ДДС','m'],['Общо','m'],['Неплатени','m'],['Получени: основа','m'],['ДДС','m'],['Общо','m'],['Неплатени','m'],['ДДС разлика','m']],rows,fixed:1,foot:['Общо',...[1,2,3,4,5,6,7,8,9,10].map(i=>sum(rows,r=>r.c[i]))],note:'По дата на фактурата. Служи за ориентир и не замества дневниците за НАП.'};}},
  {id:'shop',t:'По обекти',d:'Издадени фактури по обект: как са платени и колко остава',per:1,f:o=>{const T=today(),m=new Map();st.docs.filter(d=>d.dir==='out'&&inP(d.date,o)).forEach(d=>shopParts(d).forEach(([n,t])=>{const k=d.total?t/d.total:0;let r=m.get(n);if(!r)m.set(n,r=[0,0,0,0,0,0,0]);r[0]++;r[1]+=t;const got={bank:0,cash:0,x:0};d.pays.forEach(p=>{got[p.s.kind==='bank'?'bank':p.s.kind==='cash'?'cash':'x']+=p.amt*k;});r[2]+=got.bank;r[3]+=got.cash;r[4]+=got.x;r[5]+=d.left*k;if(d.left&&d.total>0&&d.due<T)r[6]+=d.left*k;}));const rows=[...m].map(([n,r])=>({c:[n,r[0],...r.slice(1).map(Math.round)]})).sort((a,b)=>b.c[2]-a.c[2]);
    return {cols:[['Обект','t'],['Фактури','i'],['Общо','m'],['По банка','m'],['В брой','m'],['Карта, наложен платеж, прихващане','m'],['Остава','m'],['От него просрочено','m']],rows,foot:['Общо',...[1,2,3,4,5,6,7].map(i=>sum(rows,r=>r.c[i]))],note:'Обектът идва от колоната „Обект“ във файла на Микроинвест. Фактура със стока от два обекта е разделена между тях и е броена и в двата.'};}},
  {id:'turn_out',t:'Оборот по клиенти',d:'Издадени фактури по клиент и месец',per:1,f:rTurn('out')},
@@ -1189,7 +1209,7 @@ function vReports(){
     +(R.per?'<div class="tools"><div class="chips">'+perChips()+'</div><span class="dr"><input type="date" value="'+(o.a||'')+'" data-c="ra" aria-label="От дата"><span class="mut">до</span><input type="date" value="'+(o.b||'')+'" data-c="rb" aria-label="До дата"></span></div>':R.asof?'<div class="tools"><label class="mut">Салдо към <input type="date" value="'+(o.d||today())+'" data-c="rd"></label></div>':'')
     +tbl('rep_'+R.id,cols,x.rows,{fixed:hasG,step:500,foot,empty:'Няма данни за тази справка.'});
 }
-function perChips(){const y=+today().slice(0,4),o=V.rep;const q=Math.floor((+today().slice(5,7)-1)/3);const e=(y,m)=>new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);const P=[['Всичко','',''],[y+' г.',y+'-01-01',y+'-12-31'],[(y-1)+' г.',(y-1)+'-01-01',(y-1)+'-12-31'],['Тримесечие',y+'-'+String(q*3+1).padStart(2,'0')+'-01',e(y,q*3+3)],['Този месец',today().slice(0,7)+'-01',e(y,+today().slice(5,7))]];return P.map(p=>'<button class="chip'+((o.a||'')===p[1]&&(o.b||'')===p[2]?' on':'')+'" data-a="per" data-from="'+p[1]+'" data-to="'+p[2]+'">'+p[0]+'</button>').join('');}
+function perChips(){const y=+today().slice(0,4),o=V.rep;const q=Math.floor((+today().slice(5,7)-1)/3);const e=(y,m)=>new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);const P=[['Всичко','',''],[y+' г.',y+'-01-01',y+'-12-31'],[(y-1)+' г.',(y-1)+'-01-01',(y-1)+'-12-31'],['Тримесечие',y+'-'+String(q*3+1).padStart(2,'0')+'-01',e(y,q*3+3)],['Този месец',today().slice(0,7)+'-01',e(y,+today().slice(5,7))],['Миналият месец',e(y,+today().slice(5,7)-1).slice(0,7)+'-01',e(y,+today().slice(5,7)-1)]];return P.map(p=>'<button class="chip'+((o.a||'')===p[1]&&(o.b||'')===p[2]?' on':'')+'" data-a="per" data-from="'+p[1]+'" data-to="'+p[2]+'">'+p[0]+'</button>').join('');}
 
 // ── Excel ──
 const firmP=()=>st.set.firm?st.set.firm+' · ':'';
@@ -1199,10 +1219,81 @@ function sheet(title,cols,rows,foot,sub){
   const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=cols.map((c,i)=>({wch:c[1]==='m'?14:c[1]==='d'?11:c[1]==='i'?10:Math.min(46,Math.max(c[0].length+2,...rows.slice(0,300).map(r=>String(plain(r.c[i],c[1])).length+1)))}));
   if(rows.length)ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:3+rows.length,c:cols.length-1}})};return ws;
 }
-function repSheet(R,o){const x=R.f(o);let rows=x.rows;if(rows.some(r=>r.k==='grp')){if(x.cols[0][1]==='p'){let cur='';const out=[];x.rows.forEach(r=>{if(r.k==='grp')cur=r.c[0];else out.push({c:[cur,...r.c.slice(1)]});});rows=out;}}
+function repSheet(R,o){const x=R.f(o);let rows=x.rows;if(x.fill){let cur='';const out=[];rows.forEach(r=>{if(r.k==='grp')cur=String(r.c[0]).replace(/, \d+ бр\.$/,'');else out.push({c:[cur,...r.c]});});x.cols=[[x.fill,'t'],...x.cols];x.foot=['',...x.foot];rows=out;}
+  if(rows.some(r=>r.k==='grp')){if(x.cols[0][1]==='p'){let cur='';const out=[];x.rows.forEach(r=>{if(r.k==='grp')cur=r.c[0];else out.push({c:[cur,...r.c.slice(1)]});});rows=out;}}
   return sheet(R.t,x.cols,rows,x.foot,firmP()+(R.per&&(o.a||o.b)?(fd(o.a)||'…')+' – '+(fd(o.b)||'…'):'към '+fd(R.asof&&o.d||today()))+' · евро');}
 const wbSave=(sheets,name)=>{const wb=XLSX.utils.book_new();const used=new Set();sheets.forEach(([n,ws])=>{let s=n.replace(/[\\\/?*\[\]:]/g,' ').slice(0,31);while(used.has(s))s=s.slice(0,28)+' 2';used.add(s);XLSX.utils.book_append_sheet(wb,ws,s);});XLSX.writeFile(wb,name+'_'+today()+'.xlsx');};
 const invSheet=(dir,L)=>sheet(dir==='out'?'Издадени фактури':'Получени фактури',[['Дата','d'],['Номер','t'],['Вид','t'],[dir==='out'?'Клиент':'Доставчик','t'],['ЕИК','t'],['Основа','m'],['ДДС','m'],['Общо','m'],['Остава','m'],['Срок','d'],['Платена','t'],...(dir==='out'?[['Обект','t']]:[])],L.map(d=>({c:[d.date,numOf(d),d.type,d.p.name,d.vin||d.p.vin,d.net,d.vat,d.total,leftOf(d),d.due,howPaid(d),...(dir==='out'?[shopParts(d).map(o=>o[0]).join(' + ')]:[])]})),['Общо','','','','',sum(L,d=>d.net),sum(L,d=>d.vat),sum(L,d=>d.total),sum(L,leftOf),'','',...(dir==='out'?['']:[])],firmP()+'евро');
+
+// ═══════════════════════════════════════════════════════════════════
+//  СПРАВКИ — без ДДС и чужбина, проверка на номера и дати, ПОС
+// ═══════════════════════════════════════════════════════════════════
+// държави в ЕС: име и как изглежда ДДС номерът след двете букви
+const EUV={AT:['Австрия','U\\d{8}'],BE:['Белгия','[01]?\\d{9}'],CY:['Кипър','\\d{8}[A-Z]'],CZ:['Чехия','\\d{8,10}'],DE:['Германия','\\d{9}'],DK:['Дания','\\d{8}'],EE:['Естония','\\d{9}'],EL:['Гърция','\\d{9}'],ES:['Испания','[A-Z\\d]\\d{7}[A-Z\\d]'],FI:['Финландия','\\d{8}'],FR:['Франция','[A-Z\\d]{2}\\d{9}'],HR:['Хърватия','\\d{11}'],HU:['Унгария','\\d{8}'],IE:['Ирландия','\\d[A-Z\\d]\\d{5}[A-Z]{1,2}'],IT:['Италия','\\d{11}'],LT:['Литва','(\\d{9}|\\d{12})'],LU:['Люксембург','\\d{8}'],LV:['Латвия','\\d{11}'],MT:['Малта','\\d{8}'],NL:['Нидерландия','\\d{9}B\\d{2}'],PL:['Полша','\\d{10}'],PT:['Португалия','\\d{9}'],RO:['Румъния','\\d{2,10}'],SE:['Швеция','\\d{12}'],SI:['Словения','\\d{8}'],SK:['Словакия','\\d{10}'],XI:['Северна Ирландия','(\\d{9}|\\d{12})']};
+const NEU={MK:['Северна Македония','\\d{13}'],RS:['Сърбия','\\d{9}'],TR:['Турция','\\d{10,11}'],GB:['Великобритания','(\\d{9}|\\d{12})'],CH:['Швейцария'],AL:['Албания'],UA:['Украйна'],MD:['Молдова'],BA:['Босна и Херцеговина'],ME:['Черна гора'],XK:['Косово'],NO:['Норвегия'],US:['САЩ']};
+function vatOf(d){ // ДДС номерът на клиента: къде е и наред ли е
+  let s=String(d.vin||(d.p&&d.p.vin)||'').toUpperCase().replace(/[АВЕКМНОРСТХ]/g,c=>'ABEKMHOPCTX'['АВЕКМНОРСТХ'.indexOf(c)]).replace(/[^A-Z0-9]/g,'').replace(/^VAT(NO|NR)?(?=[A-Z]{2})/,'').replace(/^GR(?=\d)/,'EL');
+  if(!/\d/.test(s))return {k:'none',id:'',land:'',bad:'няма ДДС номер'};
+  const cc=s.slice(0,2),no=s.slice(2);if(/^(BG)?\d+$/.test(s))return {k:'bg',id:s,land:'България',bad:''};
+  const r=EUV[cc]||NEU[cc];return {k:EUV[cc]?'eu':'non',cc,id:s,land:r?r[0]:cc,bad:r&&r[1]&&!new RegExp('^'+r[1]+'$').test(no)?'номерът изглежда сгрешен':''};
+}
+const BANKN='въведена от банково плащане',fromBank=d=>String(d.note||'').includes(BANKN);
+const noVat=o=>st.docs.filter(d=>d.dir==='out'&&d.total&&!d.vat&&inP(d.date,o)).map(d=>({d,v:vatOf(d)}));
+const paidS=d=>{const D=d.pays.map(p=>p.s.date).sort();return D.length<2?howPaid(d):D.length+' плащания, последното на '+fd(D[D.length-1]);};
+function rNoVat(o){
+  const L=noVat(o),K=[['eu','Европейски съюз'],['non','Извън ЕС (износ)'],['none','Без ДДС номер'],['bg','Български фирми'],['bank','Въведени от банково плащане']],kk=x=>fromBank(x.d)?'bank':x.v.k;
+  const why=x=>fromBank(x.d)?'ДДС не е попълнен':x.v.k==='bg'?'защо е без ДДС?':x.v.bad,rows=[];
+  K.forEach(([k,t])=>{const v=L.filter(x=>kk(x)===k).sort((a,b)=>a.d.date<b.d.date?1:-1);if(!v.length)return;rows.push({k:'grp',c:[t+', '+v.length+' бр.','','',null,'',sum(v,x=>x.d.total),sum(v,x=>leftOf(x.d)),'','']});v.forEach(x=>rows.push({c:[x.d.p,x.v.land,x.v.id,x.d,x.d.date,x.d.total,leftOf(x.d),paidS(x.d),why(x)]}));});
+  const F=L.filter(x=>['eu','non','none'].includes(kk(x))),B=L.length-F.length;
+  return {cols:[['Клиент','p'],['Държава','t'],['ДДС номер','t'],['Документ','n'],['Дата','d'],['Сума','m'],['Остава','m'],['Платена','t'],['За проверка','t']],rows,fill:'Къде',foot:['Общо за чужбина, '+F.length+' бр.','','','','',sum(F,x=>x.d.total),sum(F,x=>leftOf(x.d)),'',''],note:'Кредитните известия са с минус.'+(B?' Българските фирми и въведените от банката не влизат в общата сума.':'')};
+}
+function rVies(o){
+  const L=noVat(o).filter(x=>x.v.k==='eu'&&!fromBank(x.d)),rows=[];
+  [...byP(L,x=>x.d.date.slice(0,7))].sort((a,b)=>a[0]<b[0]?1:-1).forEach(([m,v])=>{rows.push({k:'grp',c:[mName(m),'','',v.length,sum(v,x=>x.d.total),'']});
+    [...byP(v,x=>x.v.id)].map(([id,q])=>({c:[q[0].d.p,q[0].v.land,id,q.length,sum(q,x=>x.d.total),q[0].v.bad]})).sort((a,b)=>b.c[4]-a.c[4]).forEach(r=>rows.push(r));});
+  return {cols:[['Клиент','p'],['Държава','t'],['ДДС номер','t'],['Документи','i'],['Сума','m'],['За проверка','t']],rows,fill:'Месец',foot:['Общо','','',L.length,sum(L,x=>x.d.total),''],note:'По дата на фактурата, кредитните известия са приспаднати. Стоки и услуги не са разделени, затова я сверете със счетоводителя.'};
+}
+function rGaps(o){ // издадените вървят подред, заедно с кредитните известия; обектите са с различни начални номера
+  const rows=[],S=byP(st.docs.filter(d=>d.dir==='out'&&/^\d{7,}$/.test(d.num||'')),d=>d.num.length+'|'+d.num.slice(0,-6));
+  [...S].sort().forEach(([k,v])=>{const n0=+k.split('|')[0],own=v.filter(d=>!fromBank(d));if(own.length<2)return;const has=new Set(v.map(d=>+d.num)),by=new Map(own.map(d=>[+d.num,d])),N=[...by.keys()].sort((a,b)=>a-b),pad=n=>String(n).padStart(n0,'0');
+    const all=N[N.length-1]-N[0]+1,few=N.length*2<all,t=k.split('|')[1]+'…';let prev=N[0];
+    if(few){const a=by.get(N[0]),b=by.get(N[N.length-1]);if(inP(b.date,o))rows.push({c:[t,pad(N[0]+1),pad(N[N.length-1]-1),all-N.length,a,a.date,b,b.date,'качени са само '+N.length+' от '+all+' номера']});return;}
+    N.slice(1).forEach(n=>{const miss=[];for(let i=prev+1;i<n;i++)if(!has.has(i))miss.push(i);const a=by.get(prev),b=by.get(n);prev=n;if(miss.length&&inP(b.date,o))rows.push({c:[t,pad(miss[0]),pad(miss[miss.length-1]),miss.length,a,a.date,b,b.date,'']});});});
+  return {cols:[['Номерация','t'],['Липсва от','t'],['До','t'],['Брой','i'],['Преди нея','n'],['От дата','d'],['След нея','n'],['От дата','d'],['Бележка','t']],rows,foot:['Общо','','',sum(rows,r=>r.c[3]),'','','','',''],note:'Номер, който го няма: или фактурата не е качена, или е анулирана.'};
+}
+function oddDates(){ // годината не пасва на поредните номера на същата фирма, или датата е в бъдещето
+  const T=E.dayN(today())+1,R=[],LIM=45,S=byP(st.docs.filter(d=>/\d{4,}$/.test(d.num||'')&&d.date),d=>{const m=d.num.match(/^(.*?)(\d{1,15})$/);return d.dir+'|'+(d.dir==='in'?d.p.id:'')+'|'+m[1]+'|'+m[2].length;});
+  const yr=(s,y)=>y+s.slice(4),span=v=>{let s=0;for(let i=1;i<v.length;i++)s+=Math.abs(v[i].t-v[i-1].t);return s;};
+  S.forEach(all=>{const w=all.map(d=>({d,n:+d.num.match(/(\d{1,15})$/)[1],s:d.date,t:E.dayN(d.date)})).sort((a,b)=>a.n-b.n);let g=[];
+    const one=v=>{for(let turn=0;turn<20;turn++){let bad=-1;for(let i=1;i<v.length;i++)if(v[i-1].t-v[i].t>LIM){bad=i;break;}if(bad<0)return;
+        const ys=[...new Set(v.map(x=>+x.s.slice(0,4)).filter(y=>y>2000&&y<2100))],base=span(v);let best=null;
+        [v[bad-1],v[bad]].forEach(x=>ys.forEach(y=>{const o=[x.s,x.t],s=yr(x.s,y),t=E.dayN(s);if(s===x.s||t>T)return;x.s=s;x.t=t;const c=span(v);if(c<base-300&&(!best||c<best.c))best={x,s,c,y};[x.s,x.t]=o;}));
+        if(!best)return;R.push({d:best.x.d,why:'по номера съседните са от '+best.y+' г.',s:best.s});best.x.s=best.s;best.x.t=E.dayN(best.s);}};
+    w.forEach((x,i)=>{const a=w[i-1];if(a&&x.n-a.n<=3&&x.s.slice(4)===a.s.slice(4)&&x.s.slice(0,4)!==a.s.slice(0,4)){const [q,z]=x.t<a.t?[x,a]:[a,x];if(z.t<=T){R.push({d:q.d,why:'съседният номер е от същия ден, но '+z.s.slice(0,4)+' г.',s:z.s});q.s=z.s;q.t=z.t;}}});
+    w.forEach(x=>{if(g.length&&x.n-g[g.length-1].n>200){one(g);g=[];}g.push(x);});one(g);});
+  const got=new Set(R.map(x=>x.d.id));st.docs.forEach(d=>{if(d.date&&E.dayN(d.date)>T&&!got.has(d.id))R.push({d,why:'датата е в бъдещето',s:''});});
+  return R.sort((a,b)=>a.d.date<b.d.date?1:-1);
+}
+function rDates(){const L=oddDates();return {cols:[['Партньор','p'],['Посока','t'],['Документ','n'],['Дата сега','d'],['Вероятно е','d'],['Сума','m'],['Защо','t']],rows:L.map(x=>({c:[x.d.p,x.d.dir==='out'?'клиент':'доставчик',x.d,x.d.date,x.s,x.d.total,x.why]})),note:'Погледни самата фактура. Получените се поправят в НАП Справка, заедно с месеца.'};}
+// ── ПОС: парите влизат в отделна сметка, после се прехвърлят в основната ──
+const posAll=()=>(st.cod||[]).filter(x=>x.c==='ПОС');
+function posMoves(){ // преводите от ПОС сметката към основната; сметката се знае от файла, а без файл е другата ни сметка в ДСК
+  const ac=[...new Set(posAll().map(x=>x.co).filter(Boolean))],own=st.moves.filter(m=>m.cat==='own'&&m.amt>0&&m.acc==='ДСК'&&m.iban);
+  return ac.length?own.filter(m=>ac.some(a=>m.iban.endsWith(a))):own.filter(m=>/^BG\d\dSTSA/.test(m.iban)&&/МЕЖДУ СОБСТВЕНИ/i.test(m.reason));
+}
+function rPos(o){
+  const L=posAll().filter(x=>inP(x.date,o)),V=posMoves().filter(m=>inP(m.date,o)),rows=[],have=new Set(posAll().map(x=>x.got.slice(0,7))),n=x=>x.sum-x.tot;
+  monthsOf([...L.map(x=>x.date),...V.map(m=>m.date)]).reverse().forEach(k=>{const a=L.filter(x=>x.date.startsWith(k)),b=V.filter(m=>m.date.startsWith(k));
+    rows.push({k:'grp',c:[mName(k),a.length||'',a.length?sum(a,x=>x.sum):'',a.length?sum(a,x=>x.tot):'',a.length?sum(a,n):'',b.length?sum(b,m=>m.amt):'',have.has(k)?'':'няма качен файл от ПОС']});
+    [...byP(a,x=>x.to)].sort().forEach(([t,v])=>rows.push({c:[t,v.length,sum(v,x=>x.sum),sum(v,x=>x.tot),sum(v,n),'','']}));
+    b.sort((x,y)=>x.date<y.date?-1:1).forEach(m=>rows.push({c:['Превод на '+fd(m.date),'','','','',m.amt,'']}));});
+  return {cols:[['Обект или превод','t'],['Плащания','i'],['Платено с карта','m'],['Такса','m'],['Нето','m'],['Влязло в основната сметка','m'],['Бележка','t']],rows,fill:'Месец',foot:['Общо',L.length||'',sum(L,x=>x.sum),sum(L,x=>x.tot),sum(L,n),sum(V,m=>m.amt),''],
+    note:posAll().length?'По деня, в който банката е заверила парите по ПОС сметката. Превод в началото на месеца често е за предишния.':'Засега се виждат само преводите от ПОС сметката. За плащанията и таксите качи месечния файл от ДСК, който завършва на TRN.'};
+}
+function rPosL(o){
+  const L=posAll().filter(x=>inP(x.got,o)).sort((a,b)=>a.got+a.made<b.got+b.made?1:-1);
+  return {cols:[['Дата','d'],['Час','t'],['Обект','t'],['Платено с карта','m'],['Такса','m'],['Нето','m'],['Заверено на','d']],rows:L.map(x=>({c:[x.got,x.made,x.to,x.sum,x.tot,x.sum-x.tot,x.date]})),foot:['Общо',L.length+' бр.','',sum(L,x=>x.sum),sum(L,x=>x.tot),sum(L,x=>x.sum-x.tot),''],note:L.length?'':'Качи месечния файл от ДСК, който завършва на TRN.'};
+}
 
 // ═══════════════════════════════════════════════════════════════════
 //  ВРЪЗКА С НАП СПРАВКА (същият сайт, същият браузър) И ОБЩ АРХИВ
@@ -1777,6 +1868,7 @@ const helpFiles=()=>'<div class="card"><h2>Какво може да се кач�
  ['Издадени фактури','Микроинвест, справка с колони номер, дата, партньор и сума. Или НАП, „Обявени покупки“ (DeclaredPurchases), където клиентите са обявили нашите фактури','Excel'],
  ['Кредитни известия','Издадените от нас: Микроинвест, „Справка кредитни известия“. Всяко се приспада от фактурата, към която е','Excel'],
  ['Наложени платежи','Еконт: справката с пратките за месеца. Спиди: справката с изплатените суми','Excel'],
+ ['ПОС терминали','ДСК, месечният файл с картовите плащания. Името му завършва на TRN','CSV'],
  ['Дневници за ДДС','От счетоводството: PRODAGBI.TXT и POKUPKI.TXT','TXT']].map(r=>'<tr>'+r.map((c,i)=>'<td>'+(i?c:'<b>'+c+'</b>')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p class="sub" style="margin-top:10px">Най-важното за точно засичане е във файла с издадените фактури да има <b>номер на фактурата</b>, защото клиентите пишат него в превода.</p></div>';
 let results=[];
 function vFiles(){
@@ -1815,6 +1907,7 @@ async function oldMoves(L,name){
 }
 const askDir=(name,d)=>ask('Какви са тези фактури?','Файл <b>'+esc(name)+'</b>. Първият ред е '+esc(d.name||'без име')+(d.num?', № '+esc(d.num):'')+', '+fm(d.total)+' €.',[['in','Получени, ние плащаме'],['out','Издадени, на нас плащат']]);
 async function fromRows(rows,name){
+  const ps=E.posTable(rows);if(ps){if(!ps.list.length)throw new Error('Това е файл от ПОС терминали, но в него няма плащания.');return {kind:'ПОС плащания, ДСК',pos:1,cod:ps.list,skip:ps.bad,note:'<br>Платено с карта: '+fm(sum(ps.list,x=>x.sum))+' €, такса '+fm(sum(ps.list,x=>x.tot))+' €, нето <b>'+fm(sum(ps.list,x=>x.sum-x.tot))+' €</b>. <button class="lnk" data-a="report" data-id="pos">Към справката</button>'};}
   const cd=E.codTable(rows);if(cd){if(!cd.list.length)throw new Error('Това е отчет на '+cd.c+', но в него няма наложени платежи.');return {kind:'Наложени платежи, '+cd.c,cod:cd.list,cc:cd.c,tot:cd.tot};}
   const t=E.detectTable(rows,name);if(!t)throw new Error('Не намирам колони за дата, партньор и сума. Провери дали файлът е правилният.');
   if(t.kind==='paysera'){const r=E.paysera(rows,t.i);return {kind:'Банка Пайсера',moves:r.moves,note:r.gaps?'<br>Внимание: салдото не излиза на '+pl(r.gaps,'място','места')+'. Може да липсват движения.':r.bal!==null?'<br>Салдото е проверено ред по ред и излиза. Крайно салдо: '+fm(r.bal)+' €.':''};}
@@ -1831,9 +1924,9 @@ async function handleFiles(files){
   if(view!=='files')go('files');results=[];document.body.classList.add('busy');const got=[];
   for(const f of tab){try{const r=await readFile(f);if(r)got.push({f,r});else results.push({c:'w',h:'<b>'+esc(f.name)+'</b>: пропуснат.'});}catch(e){results.push({c:'b',h:'<b>'+esc(f.name)+'</b>: '+esc(e.message||e)});}}
   if(got.length){const codN=[],kiN=new Set(),before=new Set(st.docs.filter(d=>d.st==='paid').map(d=>d.id));
-    commit('Качено. Засичането е обновено.',()=>{for(const {f,r} of got){const id=E.uid('i');const x=r.cod?E.addCod(st,r.cod,id):r.moves?E.addMoves(st,r.moves,id):E.addDocs(st,r.docs,id);const l=r.cod?r.cod.map(q=>({date:q.date||q.got||q.made})):r.moves||r.docs;const per=perOf(l);if(r.cod)codN.push([r,x]);
+    commit('Качено. Засичането е обновено.',()=>{for(const {f,r} of got){const id=E.uid('i');const x=r.cod?E.addCod(st,r.cod,id):r.moves?E.addMoves(st,r.moves,id):E.addDocs(st,r.docs,id);const l=r.cod?r.cod.map(q=>({date:q.date||q.got||q.made})):r.moves||r.docs;const per=perOf(l);if(r.cod&&!r.pos)codN.push([r,x]);
       if(x.add||x.upd)st.imports.push({id,name:f.name,kind:r.kind,at:today(),per});
-      let h='<b>'+esc(f.name)+'</b>: '+esc(r.kind)+', '+per+'<br>'+(r.cod?r.tot?pl(x.add,'ново плащане','нови плащания'):pl(x.add,'нова пратка','нови пратки'):r.moves?pl(x.add,'ново движение','нови движения'):r.ki?pl(x.add,'ново кредитно известие','нови кредитни известия'):pl(x.add,'нова фактура','нови фактури'))+(x.upd?', '+pl(x.upd,r.cod?'обновена':'допълнена',r.cod?'обновени':'допълнени'):'')+(x.dup?', '+x.dup+' вече ги имаше':'')+'.'+(r.note||'');
+      let h='<b>'+esc(f.name)+'</b>: '+esc(r.kind)+', '+per+'<br>'+(r.cod?r.tot||r.pos?pl(x.add,'ново плащане','нови плащания'):pl(x.add,'нова пратка','нови пратки'):r.moves?pl(x.add,'ново движение','нови движения'):r.ki?pl(x.add,'ново кредитно известие','нови кредитни известия'):pl(x.add,'нова фактура','нови фактури'))+(x.upd?', '+pl(x.upd,r.cod?'обновена':'допълнена',r.cod?'обновени':'допълнени'):'')+(x.dup?', '+x.dup+' вече ги имаше':'')+'.'+(r.note||'');
       if(r.docs)x.to.forEach(d=>{if(d.type==='КИ')kiN.add(d.id);});
       if(r.skip>0)h+='<br>'+pl(r.skip,'ред не е разчетен','реда не са разчетени')+'.';
       if(r.noNum)h+='<br><b>Във файла няма номера на фактурите.</b> Засичам ги по клиент, сума и дата. При експорта от Микроинвест включи и колоната с номера, след което качи файла отново. Номерата ще се добавят към същите фактури.';
