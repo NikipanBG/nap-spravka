@@ -2,7 +2,7 @@
 <html lang="bg">
 <head>
 <meta charset="UTF-8">
-<meta name="ver" content="c1eb148e7c">
+<meta name="ver" content="3e53d12f2d">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>НАП Справка</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4f91'/%3E%3Cpath d='M9 8h14M9 14h14M9 20h8' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -274,6 +274,8 @@ dialog::backdrop{background:rgba(26,24,20,.5)}
   #missTable,#missTable tbody{display:block}#missTable thead{display:none}#missTable tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:12px;border-bottom:1px solid var(--border)}#missTable td{display:block;padding:0;border:0;min-width:0;text-align:left;white-space:normal}
   #missTable td:nth-child(1){grid-column:1/3;font-weight:600}#missTable td:nth-child(4){grid-column:3;grid-row:1;text-align:right}#missTable td:nth-child(2){grid-column:1/3}#missTable td:nth-child(3){text-align:right}#missTable td .sub{font-weight:400}#missTable td[colspan]{grid-column:1/-1}
   #missTable td:nth-child(5)::before{content:'В НАП'}#missTable td:nth-child(6)::before{content:'Счетоводство'}#missTable td:nth-child(7)::before{content:'При мен'}#missTable td:nth-child(n+5)::before{display:block;color:var(--ink2);font-size:12.5px}#missTable td:nth-child(7) .btn{margin-top:6px}
+  #razTable,#razTable tbody{display:block}#razTable thead{display:none}#razTable tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;padding:12px;border-bottom:1px solid var(--border)}#razTable td{display:block;padding:0;border:0;min-width:0;text-align:left;white-space:normal}
+  #razTable td:nth-child(1),#razTable td:nth-child(6),#razTable td[colspan]{grid-column:1/-1}#razTable td:nth-child(1){font-weight:600}#razTable td .sub:not(.val-diff){font-weight:400}#razTable td:nth-child(-n+5):not(:first-child)::before{display:block;color:var(--ink2);font-size:12.5px}#razTable td:nth-child(2)::before{content:'ЕИК'}#razTable td:nth-child(3)::before{content:'Номер'}#razTable td:nth-child(4)::before{content:'Дата'}#razTable td:nth-child(5)::before{content:'Сума'}
   #ocrBody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;padding:12px;border-bottom:1px solid var(--border)}#ocrBody td{display:block;padding:0;border:0;text-align:left}#ocrBody td:nth-child(1),#ocrBody td:nth-child(9){grid-column:1/-1}
   #ocrBody input.me-input,#ocrBody select{width:100%!important;border-color:var(--border);text-align:left;font-size:15px;padding:8px 10px}
   #ocrBody td:nth-child(1)::before{content:'Фирма'}#ocrBody td:nth-child(2)::before{content:'ЕИК / ДДС №'}#ocrBody td:nth-child(3)::before{content:'Номер'}#ocrBody td:nth-child(4)::before{content:'Дата'}#ocrBody td:nth-child(5)::before{content:'Вид'}#ocrBody td:nth-child(6)::before{content:'Основа'}#ocrBody td:nth-child(7)::before{content:'ДДС'}#ocrBody td:nth-child(8)::before{content:'Общо'}
@@ -492,6 +494,7 @@ dialog::backdrop{background:rgba(26,24,20,.5)}
   <div class="tools"><div class="chips" id="repChips">
     <button class="chip on" data-r="sum" onclick="setRep('sum')">Покупки по месеци</button>
     <button class="chip" data-r="miss" onclick="setRep('miss')">Липсващи документи<b id="repMissN"></b></button>
+    <button class="chip" data-r="raz" onclick="setRep('raz')">Разминавания с НАП<b id="repRazN"></b></button>
     <button class="chip" data-r="sales" onclick="setRep('sales')">Продажби и каса</button>
     <button class="chip" data-r="chl" onclick="setRep('chl')">Срокове за данъчен кредит<b id="repChlN"></b></button>
   </div></div>
@@ -518,6 +521,21 @@ dialog::backdrop{background:rgba(26,24,20,.5)}
       <tbody id="missBody"></tbody>
     </table></div>
     <div class="totals" id="missTot"></div>
+  </div>
+
+  <div data-rep="raz" style="display:none">
+    <p class="why">Фактури, при които ЕИК, номерът, датата или сумата не са като в НАП. Отгоре е записаното в НАП, под него с червено е записаното тук. <span id="razCov"></span></p>
+    <div class="tools">
+      <select id="razSrc" aria-label="Кое се сравнява с НАП" onchange="setRazSrc(this.value)"><option value="B">Моите фактури</option></select>
+      <input type="search" id="razSearch" placeholder="Фирма, ЕИК или номер" aria-label="Търси" oninput="renderRaz()">
+      <select id="razMonth" aria-label="Месец" onchange="renderRaz()"><option value="">Всички месеци</option></select>
+      <div class="chips" id="razChips"></div>
+    </div>
+    <div class="table-wrap tall"><table class="data-table" id="razTable">
+      <thead><tr><th>Фирма</th><th>ЕИК</th><th>Номер</th><th>Дата</th><th class="num">Сума</th><th style="min-width:225px"></th></tr></thead>
+      <tbody id="razBody"></tbody>
+    </table></div>
+    <div class="totals" id="razTot"></div>
   </div>
 
   <div data-rep="sales" style="display:none">
@@ -1126,7 +1144,7 @@ function processNap(file){
     const now=napCovers(),lost=[...had].filter(p=>!now.has(p)),n=entryData.length?buildCompare().filter(cmpTodo).length:0;
     if(old.length)offerUndo('Файлът от НАП е заменен',()=>{napData=old;napMeta=oldMeta;lsSave(SN);lsSave(SNM);renderNapPreview();renderFileStrips();clearMsg('msgNap');showTab();});
     showHtml('msgNap',(lost.length?'<div class="msg warn">В новия файл няма '+esc(perList(lost))+', а в стария имаше. Ако трябват, свали справката за всички месеци наведнъж или натисни „Върни“ долу.</div>':'')
-      +'<div class="msg ok">Качени са '+pl(rows.length,'фактура','фактури')+' за '+esc(perList([...now]))+'. '+(entryData.length?(n?'За преглед: '+n+'. ':'Всичко съвпада. ')+'<button class="lnk" onclick="goCmp(\'todo\')">Виж проверката</button>':'')+'</div>');
+      +'<div class="msg ok">Качени са '+pl(rows.length,'фактура','фактури')+' за '+esc(perList([...now]))+'. '+(entryData.length?(n?'За преглед: '+n+'. ':'Всичко съвпада. ')+'<button class="lnk" onclick="goCmp(\'todo\')">Виж проверката</button>'+razLink([...now].sort().pop()):'')+'</div>');
   }catch(err){showMsg('msgNap','Файлът не може да се прочете: '+esc(err.message),'err');}};
   r.readAsArrayBuffer(file);
 }
@@ -1507,7 +1525,7 @@ function renderReports(){
   renderSummary();
   renderSalesSection(p);
   renderCashSection(p);
-  renderChl72();loadMissing();setRep(repTab);
+  renderChl72();loadMissing();loadRaz();setRep(repTab);
 }
 function renderSummary(){
   const nap=sumByPeriod(napData,false),mine=sumByPeriod(entryData,true),acc=sumByPeriod(acctData,false);
@@ -2357,7 +2375,8 @@ function updateAcctInfo(){
 
 // ══════════════════════════ НАЧАЛО ══════════════════════════
 // Последният месец, за който доставчиците вече трябва да са подали (до 14-о число на следващия)
-function dueMonth(){const d=new Date(),n=d.getFullYear()*12+d.getMonth()-(d.getDate()>=15?1:2);return String(Math.floor(n/12))+pad2(n%12+1);}
+// НАП пуска справката за миналия месец след 16-о число
+function dueMonth(){const d=new Date(),n=d.getFullYear()*12+d.getMonth()-(d.getDate()>16?1:2);return String(Math.floor(n/12))+pad2(n%12+1);}
 function goCmp(f,m){currentFilter=f;$('filterPeriod').innerHTML=`<option value="${m||''}"></option>`;$('searchBox').value='';switchTab('tab-compare');}
 function goTri(f,m){tripleFilter=f;$('triplePeriod').innerHTML=`<option value="${m||''}"></option>`;$('tripleSearch').value='';switchTab('tab-triple');}
 function goEntry(f){resetEntryFilter();entryF=f;switchTab('tab-entry');}
@@ -2769,23 +2788,25 @@ const triAcc=r=>r.inA?[r.dAC,r.dVAC]:[r.dBC,r.dVBC];
 const triBad=r=>r.inC&&triAcc(r).some(Boolean)&&!isCent(...triAcc(r)); // грешна сума в счетоводството: спрямо НАП, а ако там я няма, спрямо моята
 const triMine=r=>r.inC&&!triBad(r)&&r.inA&&!!(r.dAB||r.dVAB)&&!isCent(r.dAB,r.dVAB); // счетоводството е като НАП, различна е само моята
 const triCent=r=>r.inC&&r.hasDiff&&!triBad(r)&&!triMine(r);          // остава само разлика до 1 цент
+const triDate=r=>r.inC&&needNap(r)&&!!(r.inA?r.dateA:r.dateB)&&!sameDate(r.inA?r.dateA:r.dateB,r.dateC); // друга дата в счетоводството: спрямо НАП, а преди да излезе файлът, спрямо моята
 const TRI_F={
-  todo:['За преглед',r=>['missC','missB','diff','probable','dup'].some(k=>TRI_F[k][1](r)),'Фактури, които счетоводството няма, има с друга сума или е записало два пъти.'],
+  todo:['За преглед',r=>['missC','missB','diff','date','probable','dup'].some(k=>TRI_F[k][1](r)),'Фактури, които счетоводството няма, има с друга сума или дата или е записало два пъти.'],
   missC:['Няма ги счетоводството',r=>!r.inC&&r.inB&&!r.noAcc&&!r._acc&&!(r._prob&&r._prob.mate.inC),'Въведени са при теб, но ги няма в дневника за месеца. Изпрати ги на счетоводството.'],
   missB:['Има ги само счетоводството',r=>r.inC&&!r.inB&&!r._prob&&!r._accOf,'Записани са от счетоводството, а при теб ги няма. Въведи ги или питай откъде са.'],
   diff:['Различна сума',r=>triBad(r),'Сумата в счетоводството е различна от НАП. Ако фактурата я няма в НАП, сравнява се с твоята.'],
+  date:['Друга дата',r=>triDate(r),'Датата в счетоводството е различна от НАП. Ако фактурата я няма в НАП, сравнява се с твоята.'],
   probable:['Друг номер',r=>(triPair(r)&&r._prob.side==='a')||(!!r._acc&&!accFine(r)),'Счетоводството я е записало с друг номер или ЕИК, а сумата е същата. Провери кое е вярно.'],
   dup:['Записани два пъти',r=>r.dups.includes('Счет.'),'Счетоводството е записало една и съща фактура повече от веднъж.'],
   cent:['Разлика 0,01',r=>triCent(r),'Разликата е до 1 цент и идва от закръгляне. Не влиза в „За преглед“ и в „Различна сума“.'],
   mine:['При мен са различни',r=>triMine(r),'Счетоводството е като НАП, а твоята сума е друга. Те са и в „Проверка с НАП“.'],
-  period:['В друг месец',r=>r.status==='period','Сумите съвпадат, но месецът е различен.'],
+  period:['В друг месец',r=>r.status==='period'&&!triDate(r),'Сумите съвпадат, но месецът е различен.'],
   none:['Няма ги при мен и в счетоводството',r=>r.inA&&!r.inB&&!r.inC&&!r._prob,'Има ги само в НАП. Виж ги и в „Проверка с НАП“.'],
   noacc:['Чакат дневник',r=>r.noAcc&&r.inB&&!r._acc,'За тези месеци още няма качен дневник.'],
-  match:['Съвпадат',r=>r.status==='match'||accFine(r)||(r.noNap&&r.inB&&r.inC&&!r.hasDiff&&!r.dups.length),''],
+  match:['Съвпадат',r=>!triDate(r)&&(r.status==='match'||accFine(r)||(r.noNap&&r.inB&&r.inC&&!r.hasDiff&&!r.dups.length)),''],
   all:['Всички',r=>!r._accOf,'']
 };
 const triTodo=r=>TRI_F.todo[1](r);
-const TRI_MAIN=['todo','missC','missB','diff','probable','dup','cent'];
+const TRI_MAIN=['todo','missC','missB','diff','date','probable','dup','cent'];
 function runTriple(){
   clearMsg('msgTriple');
   $('tripleStats').style.display=acctData.length?'':'none';
@@ -2805,11 +2826,12 @@ function renderTriple(){
     else if(pr&&(triPair(r)||pr.mate.inC||!r.inB))T('w','Друг номер');
     else{if(r.inA&&!r.inB&&!r.inC)T('w','Само в НАП');else{if(!r.inC)T(r.noAcc?'':'b',r.noAcc?'Чака дневник':'Няма я счетоводството');if(!r.inB&&!r._accOf)T('b','Няма я при мен');}}
     if(triBad(r))T('b','Различна сума');else if(triMine(r))T('w','При мен е различна');else if(triCent(r))T('i','Разлика 0,01');else if(r.hasDiff)T('w','При мен е различна');
+    if(triDate(r))T('b','Друга дата');
     if(r.dups.length)T('w','Два пъти: '+r.dups.map(x=>({'НАП':'в НАП','Счет.':'в счетоводството','Твои':'при мен'}[x])).join(', '));
     if(!tags.length)T(r.perDiff?'i':'ok',r.perDiff?'В друг месец':'Съвпада');
     if(!r.inA&&!r.noNap&&!pr)T('w','Няма я в НАП');
     const months=r.perDiff?[['НАП',r.periodA],['счет.',r.periodC],['при мен',r.periodB]].filter(x=>x[1]).map(([n,p])=>`<span class="sub nw">${n} ${perShow(p)}</span>`).join(''):perShow(r.periodB||r.periodA||r.periodC);
-    const note=(ac?`<span class="sub">${ac.how==='vin'?'в счетоводството ЕИК е '+esc(am.vin):'в счетоводството е № '+esc(am.docnum)}</span>`:pr?`<span class="sub">${pr.side==='a'?(pr.where.includes('Твои')?'при мен е':'счетоводството е записало')+' №':'в НАП е №'} ${esc(pr.mate.docnum)}</span>`:'')+(r.curMix?'<span class="sub">може би лева и евро са объркани</span>':'');
+    const note=(triDate(r)?`<span class="sub">счетоводството я е записало с дата ${esc(normDate(r.dateC))}, а е ${esc(normDate(r.inA?r.dateA:r.dateB))}</span>`:'')+(ac?`<span class="sub">${ac.how==='vin'?'в счетоводството ЕИК е '+esc(am.vin):'в счетоводството е № '+esc(am.docnum)}</span>`:pr?`<span class="sub">${pr.side==='a'?(pr.where.includes('Твои')?'при мен е':'счетоводството е записало')+' №':'в НАП е №'} ${esc(pr.mate.docnum)}</span>`:'')+(r.curMix?'<span class="sub">може би лева и евро са объркани</span>':'');
     const i=r._b?entryData.indexOf(r._b):-1,act=i>=0&&(r.hasDiff||r.status==='miss')&&!r.noAcc&&!accFine(r)?`<button class="btn s" onclick="openInv(${i})">Отвори</button>`:'';
     return`<tr>${firmCell(r)}${docCell(r,r.dateB||r.dateA||r.dateC)}<td>${months}</td>
       ${amtCell(r.baseA,r.vatA,r.periodA)}${am?amtCell(am.baseC,am.vatC,am.periodC):amtCell(r.baseC,r.vatC,r.periodC,r.inA?d(r.dAC,r.dVAC,r.periodA,r.periodC):d(r.dBC,r.dVBC,r.periodC,r.periodB))}${amtCell(r.baseB,r.vatB,r.periodB,r.inA?d(r.dAB,r.dVAB,r.periodA,r.periodB):'')}
@@ -2837,8 +2859,8 @@ async function loadAcctFiles(inp){
 
 // ══════════════════════════ СПРАВКИ: КОЯ Е ОТВОРЕНА ══════════════════════════
 let repTab='sum';
-function setRep(k){repTab=k;document.querySelectorAll('[data-rep]').forEach(d=>d.style.display=d.dataset.rep===k?'':'none');document.querySelectorAll('#repChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.r===k));$('repXls').textContent=k==='miss'?'Свали показаните в Excel':'Свали в Excel';}
-function exportRep(){repTab==='miss'?exportMissing():exportReportsXlsx();}
+function setRep(k){repTab=k;document.querySelectorAll('[data-rep]').forEach(d=>d.style.display=d.dataset.rep===k?'':'none');document.querySelectorAll('#repChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.r===k));$('repXls').textContent=k==='miss'||k==='raz'?'Свали показаните в Excel':'Свали в Excel';}
+function exportRep(){repTab==='miss'?exportMissing():repTab==='raz'?exportRaz():exportReportsXlsx();}
 
 // ══════════════════════════ СПРАВКА: ЛИПСВАЩИ ДОКУМЕНТИ ══════════════════════════
 // Един документ е един ред, дори когато на трите места е записан с различен номер.
@@ -2902,6 +2924,119 @@ function exportMissing(){
 function showHtml(id,h){$(id).innerHTML=h;}
 let phoneWas=isPhone();
 addEventListener('resize',()=>{if(isPhone()!==phoneWas){phoneWas=isPhone();if(curTab==='tab-entry')renderEntry();}});
+
+// ══════════════════════════ СПРАВКА: РАЗМИНАВАНИЯ С НАП ══════════════════════════
+// Фактурата я има и тук, и в НАП, но ЕИК, номерът, датата или сумата не са същите. За правилно се приема записаното в НАП.
+// s = нашият ред (мой или от счетоводството), a = редът от НАП; dup = фактурата вече е записана и с верните данни
+let razRows=[],razF='all',razSrc='B';
+const RAZ_F={
+  all:['Всички',r=>r.k!=='cent'],
+  vin:['ЕИК',r=>r.vin],num:['Номер',r=>r.num],date:['Дата',r=>r.date],sum:['Сума',r=>r.sum],
+  cent:['Разлика 0,01',r=>r.k==='cent']
+};
+const RAZ_N={vin:'ЕИК',num:'номер',date:'дата',sum:'сума'};
+const vin9=v=>vinNorm(v).slice(0,9); // клоновете са с ЕИК на фирмата и още 4 цифри
+const razDays=(x,y)=>{const a=dnum(normDate(x)),b=dnum(normDate(y)),t=n=>Date.UTC(Math.floor(n/1e4),Math.floor(n/100)%100-1,n%100);return a&&b?Math.abs(t(a)-t(b))/864e5:999;};
+const razD=(s,a)=>({b:amtDiff(nv(s.base),s.period,nv(a.base),a.period),v:amtDiff(nv(s.vat),s.period,nv(a.vat),a.period)});
+const razEq=(s,a)=>{const d=razD(s,a);return !d.b&&!d.v;};
+// Колко сигурно е, че двата реда са една и съща фактура. 0 = не са.
+function razScore(s,a){
+  const sv=!!vin9(s.vin)&&vin9(s.vin)===vin9(a.vin),n=docDigits(s.docnum),sn=!!n&&n===docDigits(a.docnum),zn=!sn&&docSimilar(s.docnum,a.docnum),sd=sameDate(s.date,a.date);
+  const x=nv(s.base),y=nv(a.base),am=!!y&&[y,-y].some(z=>Math.abs(amtDiff(x,s.period,z,a.period))<.0101);
+  if(sv&&sn)return n.length>3||am||sd?9:0;
+  if(sn&&am&&(sd||n.length>5))return 8;
+  if(sv&&am&&sd)return zn?7.5:7;
+  if(sv&&am&&zn&&razDays(s.date,a.date)<=15)return 6;
+  if(sn&&sd&&n.length>5)return 5;
+  return sv&&sd&&zn&&lev(n,docDigits(a.docnum))===1?4:0; // сгрешени са и номерът, и сумата
+}
+function buildRaz(src){
+  const S=src==='C'?acctData:entryData,mine=groupByKey(S),nap=groupByKey(napData),out=[],rest=[],taken=new Set();
+  const other=groupByKey(src==='C'?entryData:acctData);
+  const add=(s,a,dup)=>{
+    const d=razD(s,a),c=isCent(d.b,d.v),r={s,a,d,vin:vin9(s.vin)!==vin9(a.vin),num:(docDigits(s.docnum)||archNum(s))!==(docDigits(a.docnum)||archNum(a)),date:!sameDate(s.date,a.date),sum:!!(d.b||d.v)&&!c};
+    const any=r.vin||r.num||r.date||r.sum;r.k=dup?(any?'dup':''):any?'dif':c?'cent':'';if(!r.k)return;
+    const O=other[matchKey(s)]||other[matchKey(a)]||[],o=O[0];r.note=[];
+    if(dup)r.note.push('Има я и с данните от НАП. Виж дали тази не е излишна.');
+    else if(r.sum){
+      if(O.length<2&&nv(a.base)&&nv(s.base)*nv(a.base)<0)r.note.push(nv(a.base)<0?'В НАП е с минус, като кредитно известие.':'В НАП е с плюс.');
+      else if(looksLikeCurMix(nv(s.base),s.period,nv(a.base),a.period))r.note.push('Може би лева и евро са объркани.');
+      else if(O.length>1)r.note.push((src==='C'?'При мен':'В счетоводството')+' е на '+O.length+' реда: '+O.map(x=>fmt(nv(x.base))).join(' и ')+'.');
+      else if(o&&razEq(o,s))r.note.push((src==='C'?'И при мен сумата е такава.':'И счетоводството има тази сума.')+' Виж хартиената фактура, може доставчикът да е сгрешил.');
+    }
+    out.push(r);
+  };
+  Object.entries(mine).forEach(([k,g])=>{
+    const A=(k.startsWith('|||')||k.endsWith('|||'))?null:nap[k];if(!A){rest.push(...g);return;}
+    A.forEach(a=>taken.add(a));
+    if(A.length===1&&g.length>1){const t=k=>g.reduce((x,r)=>x+toEur(nv(r[k]),r.period),0);if(Math.abs(t('base')-toEur(nv(A[0].base),A[0].period))<.02&&Math.abs(t('vat')-toEur(nv(A[0].vat),A[0].period))<.02)return;} // една фактура, разделена на няколко реда
+    const L=[...g];
+    A.forEach(a=>{if(!L.length)return;let i=L.findIndex(s=>razEq(s,a));if(i<0)i=0;add(L.splice(i,1)[0],a);});
+    L.forEach(s=>add(s,A[0],true));
+  });
+  const P=[];rest.filter(needNap).forEach(s=>napData.forEach(a=>{const q=razScore(s,a);if(q)P.push({s,a,q:q+(taken.has(a)?0:.2),free:!taken.has(a)});}));
+  const done=new Set();P.sort((x,y)=>y.q-x.q);
+  P.forEach(p=>{if(!p.free||done.has(p.s)||taken.has(p.a))return;const best=P.find(x=>x.s===p.s&&!done.has(x.s));if(best&&best.q>p.q&&!best.free)return;done.add(p.s);taken.add(p.a);add(p.s,p.a);});
+  P.forEach(p=>{if(done.has(p.s)||p.q<7)return;done.add(p.s);add(p.s,p.a,true);}); // редът от НАП вече има своя фактура
+  return out.sort((x,y)=>(perNum(y.s.period)||0)-(perNum(x.s.period)||0)||String(x.a.name).localeCompare(String(y.a.name),'bg')||dnum(x.a.date)-dnum(y.a.date));
+}
+function loadRaz(){
+  const ok=napData.length>0,M=ok?buildRaz('B'):[],C=ok?buildRaz('C'):[],n=L=>L.filter(RAZ_F.all[1]).length;razRows=razSrc==='C'?C:M;
+  $('repRazN').textContent=n(M)||'';
+  $('razSrc').innerHTML=`<option value="B">Моите фактури (${n(M)})</option><option value="C">Счетоводството (${n(C)})</option>`;$('razSrc').value=razSrc;
+  monthSel('razMonth',razRows.flatMap(r=>[r.s.period,r.a.period]));
+  $('razCov').innerHTML=ok?'Файлът от НАП е за '+esc(perList(napData.map(r=>r.period)))+'.':'Няма качен файл от НАП. <button class="lnk" onclick="switchTab(\'tab-nap\')">Качи файл</button>';
+  renderRaz();
+}
+// след качен файл от НАП: направо към разминаванията за последния месец в него
+function razLink(m){const c=m?buildRaz('B').filter(r=>r.k!=='cent'&&[r.s.period,r.a.period].some(x=>perKey(x)===m)).length:0;return m?'<br>Разминавания за '+perShow(m)+': '+(c?c+'. <button class="lnk" onclick="goRaz(\''+m+'\')">Виж ги</button>':'няма.'):'';}
+function goRaz(m){razF='all';razSrc='B';$('razSearch').value='';$('razMonth').innerHTML=`<option value="${m||''}"></option>`;goRep('raz');}
+function setRazSrc(v){razSrc=v;loadRaz();}
+function setRazF(k){razF=k;renderRaz();}
+function razBase(){const q=$('razSearch').value.toLowerCase().trim(),p=$('razMonth').value;return razRows.filter(r=>(!p||[r.s.period,r.a.period].some(x=>perKey(x)===p))&&(!q||[r.s.vin,r.a.vin,r.s.name,r.a.name,r.s.docnum,r.a.docnum].join(' ').toLowerCase().includes(q)));}
+const razWhat=r=>r.k==='cent'?['разлика 0,01']:Object.keys(RAZ_N).filter(k=>r[k]).map(k=>RAZ_N[k]);
+// С колко ДДС-то тук е повече от това в НАП; повторената фактура е цялата в повече
+const razVat=r=>r.k==='dup'?toEur(nv(r.s.vat),r.s.period):toEur(nv(r.s.vat),r.s.period)-toEur(nv(r.a.vat),r.a.period);
+function renderRaz(){
+  const base=razBase(),F=RAZ_F[razF],rows=base.filter(F[1]),who=razSrc==='C'?'в счетоводството':'при мен';$('razMonth').classList.toggle('on',!!$('razMonth').value);
+  $('razChips').innerHTML=Object.entries(RAZ_F).map(([k,[t,f]])=>[k,t,base.filter(f).length]).filter(([k,,c])=>c||k===razF||k==='all').map(([k,t,c])=>`<button class="chip${k===razF?' on':''}" onclick="setRazF('${k}')">${t}<b>${c}</b></button>`).join('');
+  const me=razSrc==='C'?'счет.':'при мен',cell=(bad,n,m,c)=>`<td class="nw ${c||''}">${bad?`<b>${esc(n)||'няма'}</b><span class="sub val-diff">${me}: ${esc(m)||'няма'}</span>`:`<span class="dim">${esc(n)}</span>`}</td>`;
+  $('razBody').innerHTML=rows.length?rows.map(r=>{
+    const i=razRows.indexOf(r),{s,a}=r,df=!!(r.d.b||r.d.v),am=(x)=>fmtP(nv(x.base),x.period)+`<span class="sub">ДДС ${fmt(nv(x.vat))}</span>`;
+    const act=razSrc==='C'?'':(r.k==='dif'||r.k==='cent'?`<button class="btn s btn-primary" onclick="razFix(${i})">Поправи по НАП</button>`:'')+`<button class="btn s" onclick="razOpen(${i})">Отвори</button>`;
+    return`<tr><td class="wide">${esc(a.name||s.name)||'Без име'}<span class="sub">${perShow(s.period)}</span></td>${cell(r.vin,a.vin,s.vin)}${cell(r.num,a.docnum,s.docnum)}${cell(r.date,normDate(a.date),normDate(s.date))}
+      <td class="num">${df?`<b>${fmtP(nv(a.base),a.period)}</b><span class="sub">ДДС ${fmt(nv(a.vat))}</span>${r.d.b?`<span class="sub nw ${r.sum?'val-diff':''}">${me}: ${fmtP(nv(s.base),s.period)}</span>`:''}${r.d.v?`<span class="sub nw ${r.sum?'val-diff':''}">${me}: ДДС ${fmt(nv(s.vat))}</span>`:''}`:`<span class="dim">${am(a)}</span>`}</td>
+      <td class="st"><div>${act}${r.note.map(t=>`<span class="sub">${t}</span>`).join('')}</div></td></tr>`;
+  }).join(''):`<tr><td colspan="6"><div class="empty">${!napData.length?'Качи файла от НАП, за да се види къде има разлики.':razSrc==='C'&&!acctData.length?'Няма качен дневник от счетоводството.':razRows.length?'Няма такива фактури.':'Няма разминавания с НАП.'}</div></td></tr>`;
+  const v=Math.round(rows.reduce((x,r)=>x+razVat(r),0)*100)/100;
+  $('razTot').innerHTML=rows.length?`<span>Показани: <b>${pl(rows.length,'фактура','фактури')}</b></span><span>${v?`ДДС ${who} е с <b>${fmt(Math.abs(v))} €</b> ${v>0?'повече':'по-малко'} от НАП`:'ДДС е същият като в НАП'}</span>`:'';
+}
+function razOpen(i){const r=razRows[i],k=r?entryData.indexOf(r.s):-1;if(k<0){renderReports();return;}openInv(k);}
+// Взима от НАП само това, което е различно. Месецът, плащането и бележката остават.
+function razFix(i){
+  const r=razRows[i];if(!r)return;const ed=entryData.includes(r.s)?r.s:null;
+  if(!ed){renderReports();showMsg('msgReports','Фактурата вече я няма. Списъкът е обновен.','err');return;}
+  const a=r.a,to={},conv=v=>fmtComma(!crossCur(a.period,ed.period)?nv(v):curOf(a.period)==='BGN'?toEur(nv(v),a.period):Math.round(nv(v)*EUR_RATE*100)/100);
+  if(r.vin){const f=firmLast(a.vin),d=String(a.vin).replace(/\s/g,'');to.vin=f?f.vin:/^\d/.test(d)?'BG'+d:d;}
+  if(r.num){const d=String(a.docnum).trim();to.docnum=/^\d{1,9}$/.test(d)&&/^\d{10}$/.test(archTxt(ed.docnum))?d.padStart(10,'0'):d;}
+  if(r.date)to.date=normDate(a.date);
+  if(r.d.b)to.base=conv(a.base);if(r.d.v)to.vat=conv(a.vat);
+  if(r.sum&&nv(a.base)*nv(ed.base)<0&&missType(a)!==missType(ed)){const t=DOCTYPES.find(x=>x.slice(0,2)===String(a.doctype).trim().slice(0,2));if(t)to.doctype=t;}
+  const N={vin:'ЕИК',docnum:'Номер',date:'Дата',base:'Основа',vat:'ДДС',doctype:'Вид'},L=Object.keys(to);
+  if(!confirm(`Да поправя ли фактурата, както е в НАП?\n\n${ed.name||a.name}, № ${ed.docnum}\n\n${L.map(k=>`${N[k]}: ${archTxt(ed[k])||'няма'} → ${to[k]}`).join('\n')}${r.note.length?'\n\n'+r.note.join('\n'):''}`))return;
+  const keep=[...L,'paydate'],was=Object.fromEntries(keep.map(k=>[k,ed[k]])),od=ed.date;
+  Object.assign(ed,to);if(to.date)autoPaid(ed,ed.payment,od);
+  const now=Object.fromEntries(keep.map(k=>[k,ed[k]]));autoSave();showTab();
+  offerUndo(`Фактура ${ed.docnum} е поправена по НАП`,()=>{if(!entryData.includes(ed))return;keep.forEach(k=>{if(ed[k]===now[k])ed[k]=was[k];});autoSave();showTab();});
+}
+function exportRaz(){
+  const rows=razBase().filter(RAZ_F[razF][1]);if(!rows.length){showMsg('msgReports','Няма показани фактури за сваляне.','err');return;}
+  clearMsg('msgReports');const w=razSrc==='C'?'в счетоводството':'при нас',p=$('razMonth').value,m=v=>Math.round(nv(v)*100)/100;
+  const data=[['Месец','Фирма','Различно е','ЕИК в НАП','ЕИК '+w,'Номер в НАП','Номер '+w,'Дата в НАП','Дата '+w,'Основа в НАП','Основа '+w,'ДДС в НАП','ДДС '+w,'Валута','Бележка'],
+    ...rows.map(r=>[perShow(r.s.period),r.a.name||r.s.name,razWhat(r).join(', '),String(r.a.vin),String(r.s.vin||''),String(r.a.docnum),String(r.s.docnum||''),normDate(r.a.date),normDate(r.s.date),m(r.a.base),m(r.s.base),m(r.a.vat),m(r.s.vat),curOf(r.a.period)+(crossCur(r.a.period,r.s.period)?' / '+curOf(r.s.period):''),r.note.join(' ')])];
+  const ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=[9,34,20,15,17,16,18,12,16,13,16,11,16,8,60].map(x=>({wch:x}));ws['!autofilter']={ref:'A1:O'+data.length};
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Разминавания с НАП');XLSX.writeFile(wb,(razSrc==='C'?'razminavania_schetovodstvo_':'razminavania_')+(p?p+'_':'')+curDateStr()+'.xlsx');
+}
 // ══════════════════════════ НАЗАД ══════════════════════════
 // Всеки екран влиза в историята на браузъра с филтрите и мястото си. „← Назад“ в програмата, бутонът на браузъра и Alt+← правят едно и също.
 const BK_BTN='<button class="btn back" onclick="history.back()">← Назад</button>',BK_V=['entrySearch','entryMonth','entryPay','searchBox','filterPeriod','tripleSearch','triplePeriod'];
